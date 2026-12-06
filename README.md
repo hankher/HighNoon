@@ -1,0 +1,60 @@
+# High Noon
+
+原創西部決鬥遊戲的獨立版本。基準為 `46e7da2`（`v0.29-checkpoint`）與交付時原始專案工作目錄中的最新版修改。收錄九場即時 3D 決鬥、四個獎勵關及俄羅斯輪盤終局。即時角色使用同一套進階人物物理，輪盤沿用現有 2D 動畫。
+
+## Windows 建置
+
+安裝 MSYS2，從開始功能表開啟 **MSYS2 UCRT64**，並依官方步驟更新套件。完整遊戲需要 Windows x64 與支援 OpenGL 3.3 的顯示驅動。[MSYS2 安裝](https://www.msys2.org/) · [更新步驟](https://www.msys2.org/docs/updating/)
+
+下面的編譯與測試指令已在乾淨的公開候選副本通過。請將 `/c/HighNoon_Clean` 換成實際專案位置。
+
+~~~sh
+pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-allegro
+cd /c/HighNoon_Clean
+make clean
+make release
+make test
+~~~
+
+`make release` 會在根目錄產生 `HighNoon.exe`。建置使用 `third_party/lib/` 中的五個匯入庫與隨附標頭，GLB 則在執行階段載入。
+
+## 完整遊戲執行
+
+完整執行需要相容的六個根目錄 DLL 與完整 `assets/`。公開候選範圍暫緩散布 `libassimp-6.dll` 和 35 個素材。已取得授權並持有相容 DLL 與原始素材的開發者，可按待確認清單所列的相對路徑備妥，在 UCRT64 執行：
+
+~~~sh
+make run
+~~~
+
+也可在同一個 UCRT64 終端機執行 `./HighNoon.exe`。從檔案總管啟動時，Windows 的 PATH 也需包含 UCRT64 的 `bin`，讓執行檔找到 Allegro 與 C++ 執行階段。[公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+
+## 操作和設定
+
+- 滑鼠移動決定瞄準位置，左鍵依當前畫面執行開始、射擊或繼續。決鬥前將滑鼠移到畫面左下角的準備區，再依畫面提示操作。
+- Esc 暫停或繼續，暫停選單上方顯示分數。F1、F2、F3 保留原有音效測試，F4 切換命中判定顯示，M 切換靜音。
+- `assets/gamefeel.cfg` 控制停格、慢動作與演出，`assets/dynamic-physics.cfg` 保存進階人物物理設定。
+- 啟動後的 `asset_log.txt` 記錄執行檔、素材根目錄及音效來源。`highscore.txt` 在成功寫入新紀錄時建立。遊戲資料夾如需保存紀錄，請放在可寫入的位置。
+
+## 檔案用途
+
+| 路徑 | 用途 |
+| --- | --- |
+| `HighNoon.exe`、根目錄六個 DLL、`assets/` | 執行所需。另需 UCRT64 的 Allegro 與其執行階段 |
+| `src/`、`include/`、`Makefile`、`third_party/include/`、`third_party/lib/` | 重新編譯所需 |
+| `tests/` | 兩組可由 `make test` 執行的回歸測試 |
+| `third_party/licenses/`、`third_party/notices/` | 函式庫授權與素材來源 |
+| `docs/` | 程式架構及驗證紀錄 |
+
+素材以執行檔位置解析。搬移時須保留資料夾結構。若初始化失敗，可從 `asset_log.txt` 檢查素材載入結果。
+
+- [程式導讀](docs/CODE_GUIDE.md)
+- [第三方依賴與課程規範](DEPENDENCIES.md)
+- [素材來源與授權記錄](third_party/notices/PROJECT_ASSETS.md)
+- [編譯與執行驗證](docs/VERIFICATION.md)
+
+## 提交前
+
+完整開發副本含仍待確認公開權利的檔案。對外提交請依清單逐檔核對。缺少必要模型、背景或 DLL 的公開快照不具備本頁所述的完整執行條件。
+
+- [公開散布待確認清單與建議提交範圍](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+- [第三方套件版本及授權追溯](third_party/notices/VENDORED_LIBRARIES.md)
