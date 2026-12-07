@@ -86,3 +86,6 @@ Desktop.ini
 /assets/town.png
 /assets/western_props.png
 /libassimp-6.dll
+
+# Local dry-fire recording with redistribution terms pending
+/assets/audio/sfxmint-gun-dry-fire-04.wav

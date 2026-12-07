@@ -8,6 +8,7 @@
 
 namespace {
 constexpr float pi = 3.14159265f;
+constexpr const char* dryFireFile = "sfxmint-gun-dry-fire-04.wav";
 constexpr std::array<const char*, static_cast<std::size_t>(Event::Count)> cues{
     "ready.wav", "countdown.wav", "fire.wav", "gunshot.wav",
     "impact.wav", "victory.wav", "defeat.wav", "empty.wav", "glass.wav", "part_land.wav",
@@ -34,6 +35,49 @@ ALLEGRO_SAMPLE* AudioManager::tone(float seconds, float frequency, int mode) {
     }
     auto* sample = al_create_sample(data, frames, 44100, ALLEGRO_AUDIO_DEPTH_INT16,
                                     ALLEGRO_CHANNEL_CONF_1, true);
+    if (!sample) al_free(data);
+    return sample;
+}
+
+// A short mechanical impact, followed by a quieter release. No blast or long tail.
+ALLEGRO_SAMPLE* AudioManager::makeDryFire() {
+    constexpr unsigned rate=44100, frames=rate*7/100;
+    auto* data=static_cast<int16_t*>(al_malloc(frames*sizeof(int16_t)));
+    if (!data) return nullptr;
+    unsigned seed=17;
+    float prior=0.f;
+    for (unsigned i=0;i<frames;++i) {
+        const float t=float(i)/rate;
+        seed=seed*1664525u+1013904223u;
+        const float noise=float((seed>>16)&65535)/32768.f-1.f;
+        const float edge=(noise-prior)*.5f;
+        prior=noise;
+        const float strike=(.42f*edge+.24f*std::sin(2*pi*1750*t)+.26f*std::sin(2*pi*720*t))
+            *std::exp(-t*260.f);
+        const float after=t-.013f;
+        const float release=after>0 ? (.15f*edge+.10f*std::sin(2*pi*2300*after))
+            *std::exp(-after*310.f) : 0.f;
+        data[i]=static_cast<int16_t>((strike+release)*30000.f);
+    }
+    auto* sample=al_create_sample(data,frames,rate,ALLEGRO_AUDIO_DEPTH_INT16,ALLEGRO_CHANNEL_CONF_1,true);
+    if (!sample) al_free(data);
+    return sample;
+}
+
+ALLEGRO_SAMPLE* AudioManager::makeTrailBell() {
+    constexpr unsigned rate=44100, frames=rate*3;
+    auto* data=static_cast<int16_t*>(al_malloc(frames*sizeof(int16_t)));
+    if (!data) return nullptr;
+    for (unsigned i=0;i<frames;++i) {
+        const float t=float(i)/rate;
+        const float strike=1.f-std::exp(-t*920.f);
+        const float tone=.55f*std::sin(2*pi*292.f*t)*std::exp(-t*1.8f)
+                        +.27f*std::sin(2*pi*493.f*t)*std::exp(-t*2.5f)
+                        +.12f*std::sin(2*pi*793.f*t)*std::exp(-t*4.2f)
+                        +.06f*std::sin(2*pi*1261.f*t)*std::exp(-t*10.f);
+        data[i]=static_cast<int16_t>(tone*strike*21500.f);
+    }
+    auto* sample=al_create_sample(data,frames,rate,ALLEGRO_AUDIO_DEPTH_INT16,ALLEGRO_CHANNEL_CONF_1,true);
     if (!sample) al_free(data);
     return sample;
 }
@@ -147,6 +191,9 @@ void AudioManager::init() {
                          << (samples[i].sample ? "SYNTHESIZED" : "FAILED") << '\n';
         }
     }
+    dryFire=load(dryFireFile);
+    if (!dryFire.sample) dryFire.sample=makeDryFire();
+    trailBell.sample=makeTrailBell();
     echo.sample=transient(.23f,.037f,115.f,16.f);
     fabric=load("fabric.wav");
     if (!fabric.sample) fabric.sample=transient(.15f,.008f,272.f,36.f);
@@ -314,6 +361,25 @@ void AudioManager::roundEvent(Event event, const char* trigger) {
     play(event, 1, trigger);
 }
 
+void AudioManager::setRouletteTension(unsigned turn,bool hush) {
+    if (turn && turn!=rouletteTurn) pulseTimer=std::min(pulseTimer,.23f);
+    if (hush && !rouletteHush && pulseVoice) al_stop_sample_instance(pulseVoice);
+    rouletteTurn=turn;
+    rouletteHush=hush;
+}
+
+void AudioManager::playDryFire() {
+    if (dryFire.sample)
+        playSound(dryFire,dryFire.recorded ? dryFireFile : "dry-fire",.96f,
+                  ALLEGRO_PLAYMODE_ONCE,"tie-break-empty");
+    else
+        play(Event::Empty,.85f,"tie-break-empty");
+}
+
+void AudioManager::playTrailBell() {
+    playSound(trailBell,"trail-bell",.83f,ALLEGRO_PLAYMODE_ONCE,"finale-bell");
+}
+
 void AudioManager::updateScene(Scene next, unsigned scope, float dt) {
     if (next != scene || scope != generation) {
         stopCountdown();
@@ -321,27 +387,35 @@ void AudioManager::updateScene(Scene next, unsigned scope, float dt) {
         scene = next;
         generation = scope;
     }
-    const float windTarget = scene == Scene::Paused ? .04f :
+    float windTarget = scene == Scene::Paused ? .04f :
         scene == Scene::Transition ? .12f : tension ? .09f : .32f;
-    const float scoreTarget = scene == Scene::Menu ? .27f :
+    float scoreTarget = scene == Scene::Menu ? .27f :
         scene == Scene::Finale && tension ? .29f : tension ? .12f : .07f;
-    const float smoothing = 1 - std::exp(-6*dt);
+    if (rouletteTurn) {
+        windTarget*=rouletteHush ? .12f : .37f;
+        scoreTarget*=rouletteHush ? .04f : .21f;
+    }
+    const float smoothing = 1 - std::exp(-(rouletteHush ? 17.f : 6.f)*dt);
     bedGain += (windTarget-bedGain)*smoothing;
     scoreGain += (scoreTarget-scoreGain)*smoothing;
     if (windVoice) al_set_sample_instance_gain(windVoice, muted ? 0 : bedGain);
     if (musicVoice) al_set_sample_instance_gain(musicVoice, muted ? 0 : scoreGain);
-    if (!tension) return;
+    if (!tension || rouletteHush) return;
 
     tensionAge += dt;
     pulseTimer -= dt;
     if (pulseTimer > 0) return;
     const float progress = std::clamp(tensionAge/3.f,0.f,1.f);
-    const float speed = 1.f + .19f*progress;
+    const float turnPressure=rouletteTurn ? std::min(5u,rouletteTurn-1)/5.f : 0.f;
+    const float speed = 1.f + .19f*progress + .26f*turnPressure;
     const float sampleSeconds = heartbeat.sample ?
         float(al_get_sample_length(heartbeat.sample))/al_get_sample_frequency(heartbeat.sample) : 0;
-    pulseTimer = std::max(sampleSeconds/speed+.027f, .94f-.40f*progress);
-    const char* trigger = scene==Scene::Finale ? "final" : scene==Scene::Bonus ? "bonus" : "duel";
-    playVoice(pulseVoice,heartbeat,"heartbeat.wav",trigger,.30f+.18f*progress,speed);
+    pulseTimer = std::max(sampleSeconds/speed+.027f, .94f-.40f*progress-.30f*turnPressure);
+    const char* trigger = rouletteTurn ? "tie-break-pulse" :
+        scene==Scene::Finale ? "final" : scene==Scene::Bonus ? "bonus" : "duel";
+    const float gain=rouletteTurn ? .34f+.47f*turnPressure : .30f+.18f*progress;
+    if (rouletteTurn) assets.log()<<"Tie-break pulse: turn="<<rouletteTurn<<" gain="<<gain<<'\n';
+    playVoice(pulseVoice,heartbeat,"heartbeat.wav",trigger,gain,speed);
 }
 
 void AudioManager::beatSound(const char* trigger) {
@@ -407,6 +481,8 @@ AudioManager::~AudioManager() {
     if (music.sample) al_destroy_sample(music.sample);
     if (heartbeat.sample) al_destroy_sample(heartbeat.sample);
     if (echo.sample) al_destroy_sample(echo.sample);
+    if (dryFire.sample) al_destroy_sample(dryFire.sample);
+    if (trailBell.sample) al_destroy_sample(trailBell.sample);
     if (fabric.sample) al_destroy_sample(fabric.sample);
     if (al_is_audio_installed()) al_uninstall_audio();
 }

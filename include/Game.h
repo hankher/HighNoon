@@ -18,13 +18,18 @@ class Game {
     int roundStartScore=0, finalStartScore=0;
     FrameProfiler profiler;
     FinalWheel finalWheel;
+    TrailFinale trailFinale;
+    float trailHoofTimer=0;
+    static constexpr unsigned drawsToTieBreak=5;
+    unsigned tiedDuels=0;
+    bool tieBreakCuePlayed=false;
     Character finalist;
     int pendingRound=0;
     ScoreRecord scores;
     float wheelTick = 0;
     std::mt19937 rng{std::random_device{}()};
     static constexpr float step = 1.f / 60;
-    static constexpr const char* title = "High Noon V0.29 - Dynamic Physical Combat";
+    static constexpr const char* title = "High Noon V0.29 - Tie-break Experiment";
 
     void loadFeel(RuntimeAssets& assets,AudioManager& audio);
 
@@ -33,6 +38,8 @@ class Game {
         unsigned rounds=0, wins=0;
         bool campaign=false, finished=false;
         int finalSlot=-1;
+        int trailShot=-1;
+        int tieBreakSlot=-1;
         std::filesystem::path preview;
         std::unique_ptr<ALLEGRO_BITMAP,decltype(&al_destroy_bitmap)> previewBitmap{nullptr,al_destroy_bitmap};
         unsigned previewFrame=0;
@@ -61,6 +68,11 @@ class Game {
 
     void advanceWonDuel(GameRenderer& renderer);
 
+    void openTrailFinale();
+    void updateTrailFinale(AudioManager& audio,GameRenderer& renderer);
+    void openFinalWheel(GameRenderer& renderer,bool tieBreak);
+    void finishFinalWheel(GameRenderer& renderer);
+    void changeFinalLoad(int delta,AudioManager& audio);
     void beginFinalWheel(int slot,AudioManager& audio);
 
     void pause();

@@ -10,18 +10,18 @@ static float distanceToSegment(Vec point, Vec start, Vec end) {
 
 const char* Bonus::introTitle() const{
     switch (stage) {
-        case 1: return "瓶子射擊";
-        case 2: return "平衡挑戰";
-        case 3: return "蘋果快射";
-        default: return "移動標靶";
+        case 1: return "打酒瓶";
+        case 2: return "打瓶不打人";
+        case 3: return "一槍打蘋果";
+        default: return "打移動靶";
     }
 }
 const char* Bonus::introBody() const{
     switch (stage) {
-        case 1: return "六發彈藥，擊破六個瓶子。";
-        case 2: return "擊破瓶子，不可誤擊助手。";
-        case 3: return "只有一次機會，擊中蘋果。";
-        default: return "追蹤上下移動的標靶。";
+        case 1: return "用六發子彈打破六個酒瓶。";
+        case 2: return "打酒瓶，打到助手就失敗。";
+        case 3: return "只有一槍。打蘋果，別打到助手。";
+        default: return "打移動靶。每打中一個靶加 100 分。";
     }
 }
 void Bonus::reset(int number) {

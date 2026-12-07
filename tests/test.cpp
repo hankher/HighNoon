@@ -4,6 +4,7 @@
 #include "Presentation.h"
 #include "RagdollSkin.h"
 #include "FinalWheel.h"
+#include "TrailFinale.h"
 #include "CharacterAnimation.h"
 #include "PoseWarp.h"
 #include <sstream>
@@ -216,6 +217,43 @@ static void testFinalWheelAndSpatialImpact() {
         const auto idle=wheel.update(3.f);
         assert(!idle.won && !idle.lost && !idle.fired && !idle.shattered);
     }
+
+    // The tie-break starts empty and waits for its last insertion before spinning.
+    wheel.reset(true);
+    assert(wheel.isTieBreak() && wheel.loaded()==0 && !wheel.start(0));
+    wheel.change(1);
+    assert(!wheel.canSpin());
+    wheel.change(-1);
+    assert(!wheel.start(0));
+    wheel.change(1);
+    wheel.update(.36f);
+    assert(wheel.canSpin() && wheel.start(5));
+    assert(!wheel.pull());
+    assert(wheel.update(4.f).locked && wheel.phase()==Phase::PlayerTurn);
+    assert(wheel.playerTurn() && wheel.turnNumber()==1 && wheel.selected()==5);
+    assert(!wheel.update(4.f).fired && wheel.phase()==Phase::PlayerTurn);
+    assert(wheel.pull() && !wheel.pull());
+    const auto blank=wheel.update(.84f);
+    assert(blank.empty && !blank.won && !blank.lost && wheel.phase()==Phase::Empty);
+    wheel.update(.65f);
+    assert(!wheel.playerTurn() && wheel.turnNumber()==2 && wheel.selected()==0);
+    const auto opponent=wheel.update(1.f);
+    assert(opponent.fired && opponent.won && wheel.phase()==Phase::Won);
+
+    wheel.reset(true);
+    wheel.change(1);
+    wheel.update(.36f);
+    assert(wheel.start(4));
+    wheel.update(3.f);
+    assert(wheel.pull());
+    const auto swapBack=wheel.update(3.f);
+    assert(swapBack.empty && !swapBack.won && !swapBack.lost);
+    assert(wheel.phase()==Phase::PlayerTurn && wheel.playerTurn() && wheel.turnNumber()==3);
+    assert(wheel.selected()==0 && wheel.pull());
+    const auto player=wheel.update(3.f);
+    assert(player.fired && player.lost && !player.won && wheel.phase()==Phase::Lost);
+    wheel.reset();
+    assert(!wheel.isTieBreak() && wheel.loaded()==1 && wheel.canSpin());
 
     Ragdoll rig;
     rig.startFromImpact(.3f,120.f,1.f,0,.6f);
@@ -652,6 +690,44 @@ static void testPhysicalDuelRules() {
     assert(opponent.physicalImpacts.size()==1 && opponent.physicalImpacts[0].segment==CharacterHitPose::Neck);
 }
 
+static void testTrailFinale() {
+    using Phase=TrailFinale::Phase;
+    TrailFinale finale;
+    assert(!finale.active() && !finale.shoot(TrailFinale::bellPosition));
+    finale.start(1200);
+    assert(finale.state()==Phase::Approach && !finale.shoot(TrailFinale::bellPosition));
+    assert(!finale.update(2.f).bell && finale.state()==Phase::Aim);
+    const Vec throughBell=TrailFinale::bellPosition-TrailFinale::aimShoulder;
+    const Vec pastBell=TrailFinale::bellPosition+throughBell*.28f;
+    assert(finale.shoot(pastBell));
+    assert(finale.shotEnd().x<TrailFinale::bellPosition.x);
+    assert(finale.shotOrigin().x<finale.shotEnd().x);
+    assert(finale.hitBell() && !finale.shoot({100,100}));
+    const float impactTime=finale.travelTime();
+    assert(!finale.update(impactTime-.01f).bell);
+    assert(finale.update(.02f).bell && !finale.update(.2f).bell);
+    assert(!finale.update(1.23f).result && finale.state()==Phase::HorseApproach);
+    assert(!finale.update(2.3f).result && finale.state()==Phase::Mount);
+    assert(!finale.update(1.35f).result && finale.state()==Phase::Ride);
+    assert(finale.update(3.2f).result && !finale.update(1.f).result);
+    assert(finale.state()==Phase::Result && finale.totalScore()==1700);
+    finale.close();
+    assert(!finale.active());
+    finale.start(1200);
+    finale.update(2.f);
+    assert(finale.shoot({720,330}));
+    const auto miss=finale.update(12.f);
+    assert(miss.result && !miss.bell && !finale.hitBell() && finale.totalScore()==1200);
+    finale.start(1200);
+    finale.update(2.f);
+    assert(finale.shoot(TrailFinale::aimShoulder+throughBell*.5f));
+    assert(finale.hitBell());
+    finale.start(1200);
+    finale.update(2.f);
+    assert(finale.shoot({100,400}));
+    assert(!finale.hitBell());
+}
+
 int main() {
     testPhysicalDuelRules();
     testRealtimeDrawAndMuzzle();
@@ -660,6 +736,7 @@ int main() {
     testDifficultyAndDamageAttachment();
     testAnimationPipeline();
     testFinalWheelAndSpatialImpact();
+    testTrailFinale();
     testImpactAndFollowUp();
     testCombatPresentation();
     testSettlement();

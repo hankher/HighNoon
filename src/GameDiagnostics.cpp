@@ -14,11 +14,24 @@ void Game::stressInput(StressRun& stress,double now,AudioManager& audio,GameRend
         click(audio,renderer);
         if (!stress.preview.empty() && stress.previewRound!=1) newDuel(stress.previewRound,renderer);
         if (stress.neckCheck) renderer.toggleHitOverlay();
+        if (stress.trailShot>=0) {
+            newDuel(9,renderer);
+            duel.score=1200;
+            duel.state=State::Win;
+            move({640,573});
+            click(audio,renderer);
+            if (!trailFinale.active()) throw std::runtime_error("Round 9 did not open the trail finale");
+            return;
+        }
         if (stress.campaign && std::getenv("HIGHNOON_QA_FINALE")) {
             newDuel(9,renderer);
             duel.score=100;
-            advanceWonDuel(renderer);
+            openFinalWheel(renderer,false);
             return;
+        }
+        if (stress.tieBreakSlot>=0) {
+            newDuel(2,renderer);
+            duel.score=1200;
         }
         if (stress.bonusCheck) {
             bonus.reset(stress.bonusCheck);
@@ -26,6 +39,99 @@ void Game::stressInput(StressRun& stress,double now,AudioManager& audio,GameRend
             bonusActive=true;
             ++animationGeneration;
         }
+    }
+    if (trailFinale.active() && (stress.trailShot>=0 || stress.campaign)) {
+        using Phase=TrailFinale::Phase;
+        const bool hit=stress.trailShot!=0;
+        if (trailFinale.state()==Phase::Aim) {
+            const Vec pastBell=TrailFinale::bellPosition+
+                (TrailFinale::bellPosition-TrailFinale::aimShoulder)*.28f;
+            move(hit ? pastBell : Vec{720,330});
+            click(audio,renderer);
+            if (trailFinale.state()!=Phase::Shot) throw std::runtime_error("Final shot was not accepted");
+        } else if (trailFinale.state()==Phase::Result && ++stress.checkFrame>=45) {
+            const int expected=trailFinale.baseScore()+(hit ? TrailFinale::bellBonus : 0);
+            if (duel.score!=expected || trailFinale.hitBell()!=hit)
+                throw std::runtime_error("Wrong finale score or bell result");
+            assets.log()<<"Trail finale QA: "<<(hit ? "hit" : "miss")<<" score="<<duel.score<<'\n';
+            key(ALLEGRO_KEY_ENTER,audio,renderer,assets);
+            if (!menu || trailFinale.active()) throw std::runtime_error("Finale did not return to the main menu");
+            stress.finished=true;
+        }
+        return;
+    }
+    if (stress.tieBreakSlot>=0) {
+        using Phase=FinalWheel::Phase;
+        if (!finalStage) {
+            if (stress.rounds==drawsToTieBreak) {
+                const bool shouldWin=stress.tieBreakSlot==5;
+                if (tiedDuels!=0 || (shouldWin ? !bonusActive || bonus.stage!=1 || duel.score!=1700
+                                               : bonusActive || duel.round!=1 || duel.score!=0))
+                    throw std::runtime_error("Wrong tie-break continuation or score");
+                assets.log()<<"Tie-break QA: "<<(shouldWin ? "won, bonus 1" : "lost, round 1")
+                            <<" score="<<duel.score<<'\n';
+                stress.finished=true;
+            } else if (duel.state==State::Waiting) {
+                // Exercise the real Duel settlement path with both inventories exhausted.
+                duel.player.gun.ammo=duel.enemy.gun.ammo=0;
+                if (std::getenv("HIGHNOON_QA_TIE_BREAK_MUTUAL")) {
+                    duel.player.hp=duel.enemy.hp=0;
+                    duel.player.livePose=duel.enemy.livePose=true;
+                }
+                duel.state=State::Fighting;
+            } else if (duel.state==State::Draw) {
+                if (tiedDuels!=++stress.rounds || tiedDuels>=drawsToTieBreak)
+                    throw std::runtime_error("Draw was counted incorrectly");
+                assets.log()<<"Tie-break QA: draw "<<tiedDuels<<'\n';
+                click(audio,renderer);
+            }
+            return;
+        }
+        if (finalIntro) {
+            if (tiedDuels!=drawsToTieBreak || stress.rounds+1!=drawsToTieBreak || finalWheel.loaded()!=0)
+                throw std::runtime_error("Tie-break did not start after five draws with an empty cylinder");
+            ++stress.rounds;
+            assets.log()<<"Tie-break QA: draw "<<tiedDuels<<", opened empty\n";
+            key(ALLEGRO_KEY_ENTER,audio,renderer,assets);
+            move({640,652});
+            click(audio,renderer);
+            if (finalWheel.phase()!=Phase::Loading)
+                throw std::runtime_error("Empty cylinder accepted");
+            return;
+        }
+        const auto phase=finalWheel.phase();
+        if (phase==Phase::Loading) {
+            if (finalWheel.loaded()==0) {
+                key(ALLEGRO_KEY_RIGHT,audio,renderer,assets);
+                key(ALLEGRO_KEY_LEFT,audio,renderer,assets);
+                if (finalWheel.loaded()!=0) throw std::runtime_error("Unloading failed");
+                move({815,570});
+                click(audio,renderer);
+                if (finalWheel.loaded()!=1 || finalWheel.canSpin())
+                    throw std::runtime_error("Insertion animation was skipped");
+            } else if (finalWheel.canSpin()) {
+                assets.log()<<"Tie-break QA: loading complete\n";
+                beginFinalWheel(stress.tieBreakSlot,audio);
+            }
+        } else if (phase==Phase::PlayerTurn) {
+            assets.log()<<"Tie-break QA: player turn "<<finalWheel.turnNumber()<<'\n';
+            move({640,652});
+            click(audio,renderer);
+            if (finalWheel.phase()!=Phase::Suspense)
+                throw std::runtime_error("Player input did not start their turn");
+        } else if (phase==Phase::Won || phase==Phase::Lost) {
+            const auto turns=stress.tieBreakSlot==0 ? 1u : unsigned(FinalWheel::slots-stress.tieBreakSlot+1);
+            if (finalWheel.turnNumber()!=turns || finalWheel.playerTurn()!=(stress.tieBreakSlot!=5))
+                throw std::runtime_error("Wrong number of attempts or wrong character fell after the spin");
+            if (finalWheel.outcomeAge()<FinalWheel::outcomeEnd) {
+                // Verify early clicks cannot skip the outcome animation.
+                finishFinalWheel(renderer);
+                if (!finalStage) throw std::runtime_error("Outcome animation skipped");
+            } else if (finalWheel.outcomeAge()>FinalWheel::outcomeEnd+.05f) {
+                finishFinalWheel(renderer);
+            }
+        }
+        return;
     }
     if (stress.audioCycle) {
         const double time=now-stress.started;
@@ -270,6 +376,39 @@ void Game::captureCombatPreview(StressRun& stress,GameRenderer& renderer,Runtime
         assets.log()<<"Preview "<<name<<": "<<(al_save_bitmap(path.c_str(),stress.previewBitmap.get()) ? "saved" : "failed")<<'\n';
     };
     const auto save=[&](const char* name) { saveNamed(name); ++stress.previewFrame; };
+    if (trailFinale.active()) {
+        using Phase=TrailFinale::Phase;
+        const auto phase=trailFinale.state();
+        const float progress=trailFinale.progress();
+        if (phase==Phase::Approach && progress>.72f && stress.previewFrame==0) save("01-approach.png");
+        else if (phase==Phase::Aim && stress.previewFrame==1) save("02-bell.png");
+        else if (phase==Phase::Shot && trailFinale.age()>=.26f && stress.previewFrame==2) save("03-shot.png");
+        else if (phase==Phase::HorseApproach && progress>.76f && stress.previewFrame==3) save("04-horse.png");
+        else if (phase==Phase::Mount && progress>.58f && stress.previewFrame==4) save("05-mount.png");
+        else if (phase==Phase::Ride && progress>.48f && stress.previewFrame==5) save("06-ride.png");
+        else if (phase==Phase::Result && stress.previewFrame==6) save("07-result.png");
+        return;
+    }
+    if (stress.tieBreakSlot>=0) {
+        if (!finalStage) {
+            if (duel.state==State::Draw && !duel.player.alive() && tiedDuels==1)
+                saveNamed("tie-break-mutual-draw.png");
+            return;
+        }
+        if (finalIntro && stress.previewFrame==0) save("tie-break-intro.png");
+        else if (!finalIntro && finalWheel.phase()==FinalWheel::Phase::Loading && stress.previewFrame==1)
+            save("tie-break-load.png");
+        else if (finalWheel.phase()==FinalWheel::Phase::PlayerTurn && stress.previewFrame==2)
+            save("tie-break-turn.png");
+        else if (finalWheel.phase()==FinalWheel::Phase::Empty && stress.previewFrame==3)
+            save("tie-break-empty.png");
+        else if (finalWheel.outcomeAge()>=FinalWheel::outcomeCue && stress.previewFrame<=4) {
+            saveNamed("tie-break-flash.png");
+            stress.previewFrame=5;
+        } else if (finalWheel.outcomeAge()>=FinalWheel::outcomeEnd && stress.previewFrame==5)
+            save("tie-break-outcome.png");
+        return;
+    }
     if (stress.bonusCheck) {
         const unsigned sweep=bonus.stage==1 ? StressRun::lowAimSample : 0;
         if (sweep && stress.checkFrame==StressRun::highAimSample) saveNamed("bonus-high-aim.png");

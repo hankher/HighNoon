@@ -20,6 +20,9 @@ public:
     void updateScene(Scene scene, unsigned generation, float dt);
     void roundEvent(Event event, const char* trigger);
     void setTension(bool enabled);
+    void setRouletteTension(unsigned turn,bool hush);
+    void playDryFire();
+    void playTrailBell();
     void beatSound(const char* trigger = "game");
     void toggleMute();
     void setFeelVolume(float gain) { feelVolume=gain; }
@@ -32,7 +35,7 @@ private:
     };
     RuntimeAssets& assets;
     std::array<Sound, static_cast<std::size_t>(Event::Count)> samples{};
-    Sound music, heartbeat, echo, fabric, wind;
+    Sound music, heartbeat, echo, fabric, wind, dryFire, trailBell;
     ALLEGRO_SAMPLE_INSTANCE* readyVoice = nullptr;
     ALLEGRO_SAMPLE_INSTANCE* pulseVoice = nullptr;
     ALLEGRO_SAMPLE_INSTANCE* tickVoice = nullptr;
@@ -41,6 +44,8 @@ private:
     Scene scene = Scene::Menu;
     unsigned generation = 0;
     bool tension = false;
+    unsigned rouletteTurn=0;
+    bool rouletteHush=false;
     float tensionAge = 0, pulseTimer = 0, bedGain = 0, scoreGain = 0;
     std::vector<std::int16_t> capturedMix;
     std::atomic<unsigned> capturedCount{0}, clippedSamples{0};
@@ -60,6 +65,8 @@ private:
     bool enabled = false, muted = false;
     ALLEGRO_SAMPLE* tone(float seconds, float freq, int mode);
     ALLEGRO_SAMPLE* glassBreak();
+    ALLEGRO_SAMPLE* makeDryFire();
+    ALLEGRO_SAMPLE* makeTrailBell();
     ALLEGRO_SAMPLE* transient(float seconds,float delay,float frequency,float decay);
     ALLEGRO_SAMPLE* makeMusic();
     Sound load(const std::filesystem::path& filename);

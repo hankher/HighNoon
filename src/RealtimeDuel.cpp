@@ -598,7 +598,7 @@ private:
             const float draw=std::clamp((armedAge-.095f)/.205f,0.f,1.f);
             const float reach=smooth(draw*1.20f);
             const int wrist=arms[0][2];
-            // 肩肘先抬高，手腕再對準游標，避免瞄高時手肘垂下。
+            // 肩肘先抬高，手腕再對準滑鼠指向的位置，避免瞄高時手肘垂下。
             const float armPitch=std::min(1.16f,pitch+.15f*reach);
             aimGunArm({std::cos(armPitch),std::sin(armPitch),0},1.f-kick*.045f,reach);
             const float drawAngle=pitch-(1-draw)*1.30f;

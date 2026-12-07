@@ -32,6 +32,8 @@ void Game::newDuel(int round,GameRenderer& renderer) {
     pendingRound=0;
     ++animationGeneration;
     bonusActive = false;
+    trailFinale.close();
+    if (round!=duel.round) tiedDuels=0;
     duel.reset(round);
     roundStartScore=duel.score;
     renderer.configure(duel);
@@ -43,22 +45,80 @@ void Game::queueDuel(int round) {
 }
 
 void Game::advanceWonDuel(GameRenderer& renderer) {
-    if (duel.round == 9) {
-        finalStage = true;
-        finalStartScore=duel.score;
-        finalIntro = true;
-        finalWheel.reset();
-        finalist=Character{};
-        finalist.pos={263,625};
-        ++animationGeneration;
-        renderer.configureFinal(finalist);
-        wheelTick = 0;
+    tiedDuels=0;
+    if (duel.round==9) {
+        openTrailFinale();
     } else if (duel.round % 2 == 0) {
         bonus.reset(duel.round / 2);
         renderer.configure(bonus);
         ++animationGeneration;
-        bonusActive = true;
-        } else queueDuel(duel.round+1);
+        bonusActive=true;
+    } else {
+        queueDuel(duel.round+1);
+    }
+}
+
+void Game::openTrailFinale() {
+    trailFinale.start(duel.score);
+    trailHoofTimer=0;
+    ++animationGeneration;
+}
+
+void Game::updateTrailFinale(AudioManager& audio,GameRenderer& renderer) {
+    using Phase=TrailFinale::Phase;
+    audio.setTension(false);
+    const auto events=trailFinale.update(step);
+    if (events.bell) audio.playTrailBell();
+    const auto phase=trailFinale.state();
+    if (phase==Phase::HorseApproach || phase==Phase::Ride) {
+        trailHoofTimer-=step;
+        if (trailHoofTimer<=0) {
+            audio.play(Event::GroundImpact,.45f,"finale-hoof");
+            trailHoofTimer=phase==Phase::Ride ? .24f : .39f;
+        }
+    } else trailHoofTimer=0;
+
+    if (events.result) {
+        duel.score=trailFinale.totalScore();
+        renderer.rememberScore(scores,duel.score);
+    }
+}
+
+void Game::openFinalWheel(GameRenderer& renderer,bool tieBreak) {
+    finalStage=true;
+    finalIntro=true;
+    finalStartScore=duel.score;
+    finalWheel.reset(tieBreak);
+    tieBreakCuePlayed=false;
+    wheelTick=0;
+    finalist=Character{};
+    finalist.pos={263,625};
+    ++animationGeneration;
+    renderer.configureFinal(finalist);
+}
+
+void Game::finishFinalWheel(GameRenderer& renderer) {
+    using Phase=FinalWheel::Phase;
+    const auto phase=finalWheel.phase();
+    if (phase!=Phase::Won && phase!=Phase::Lost) return;
+    const bool tieBreak=finalWheel.isTieBreak();
+    if (tieBreak && finalWheel.outcomeAge()<FinalWheel::outcomeEnd) return;
+    finalStage=false;
+    tiedDuels=0;
+    if (phase==Phase::Lost) {
+        newDuel(1,renderer);
+    } else if (tieBreak) {
+        advanceWonDuel(renderer);
+    } else {
+        menu=true;
+    }
+}
+
+void Game::changeFinalLoad(int delta,AudioManager& audio) {
+    const int previous=finalWheel.loaded();
+    finalWheel.change(delta);
+    if (finalWheel.isTieBreak() && finalWheel.loaded()!=previous)
+        audio.play(Event::Tick,.58f,delta>0 ? "tie-break-load" : "tie-break-unload");
 }
 
 void Game::beginFinalWheel(int slot,AudioManager& audio) {
@@ -92,18 +152,16 @@ void Game::pauseAction(int action,GameRenderer& renderer) {
             bonus.reset(bonus.stage);
             renderer.configure(bonus);
             ++animationGeneration;
+        } else if (trailFinale.active()) {
+            duel.score=trailFinale.baseScore();
+            openTrailFinale();
         } else if (finalStage && finalWheel.phase()!=FinalWheel::Phase::Lost) {
             duel.score=finalStartScore;
-            finalIntro=true;
-            finalWheel.reset();
-            wheelTick=0;
-            finalist=Character{};
-            finalist.pos={263,625};
-            renderer.configureFinal(finalist);
-            ++animationGeneration;
+            openFinalWheel(renderer,finalWheel.isTieBreak());
         } else {
             duel.score=finalStage ? 0 : roundStartScore;
             const int round=finalStage ? 1 : duel.round;
+            if (finalStage) tiedDuels=0;
             finalStage=finalIntro=false;
             finalWheel.reset();
             newDuel(round,renderer);
@@ -114,6 +172,8 @@ void Game::pauseAction(int action,GameRenderer& renderer) {
         menu=true;
         paused=bonusActive=finalStage=finalIntro=false;
         pendingRound=0;
+        tiedDuels=0;
+        trailFinale.close();
         finalWheel.reset();
         move(pausePointer);
         break;
@@ -140,7 +200,17 @@ void Game::click(AudioManager& audio,GameRenderer& renderer) {
         if (duel.mouse.x<465 || duel.mouse.x>815) return;
         menu = paused = finalStage = false;
         duel.score = 0;
+        tiedDuels=0;
         newDuel(1,renderer);
+        return;
+    }
+    if (trailFinale.active()) {
+        if (trailFinale.state()==TrailFinale::Phase::Result) {
+            trailFinale.close();
+            menu=true;
+        } else if (trailFinale.shoot(duel.mouse)) {
+            audio.play(Event::Shot,.9f,"finale-last-shot");
+        }
         return;
     }
     if (finalStage) {
@@ -151,15 +221,16 @@ void Game::click(AudioManager& audio,GameRenderer& renderer) {
         using Phase=FinalWheel::Phase;
         const auto phase=finalWheel.phase();
         if (phase==Phase::Won || phase==Phase::Lost) {
-            finalStage=false;
-            if (phase==Phase::Won) menu=true;
-            else newDuel(1,renderer);
+            finishFinalWheel(renderer);
+        } else if (phase==Phase::PlayerTurn) {
+            const Vec p=duel.mouse;
+            if (p.y>=625 && p.y<=680 && p.x>=470 && p.x<=810) finalWheel.pull();
         } else if (phase==Phase::Loading) {
             const Vec p=duel.mouse;
             if (p.y>=540 && p.y<=600) {
-                if (p.x>=415 && p.x<=515) finalWheel.change(-1);
-                else if (p.x>=765 && p.x<=865) finalWheel.change(1);
-            } else if (p.y>=625 && p.y<=680 && p.x>=470 && p.x<=810)
+                if (p.x>=415 && p.x<=515) changeFinalLoad(-1,audio);
+                else if (p.x>=765 && p.x<=865) changeFinalLoad(1,audio);
+            } else if (p.y>=625 && p.y<=680 && p.x>=470 && p.x<=810 && finalWheel.canSpin())
                 beginFinalWheel(std::uniform_int_distribution<int>(0,FinalWheel::slots-1)(rng),audio);
         }
         return;
@@ -182,6 +253,7 @@ void Game::click(AudioManager& audio,GameRenderer& renderer) {
         else duel.click();
         break;
     case State::Lose:
+        tiedDuels=0;
         duel.score = 0;
         newDuel(1,renderer);
         break;
@@ -211,8 +283,8 @@ bool Game::key(int keycode, AudioManager& audio,GameRenderer& renderer,RuntimeAs
         }
     }
     if (!paused && finalStage && !finalIntro) {
-        if (keycode==ALLEGRO_KEY_LEFT) finalWheel.change(-1);
-        if (keycode==ALLEGRO_KEY_RIGHT) finalWheel.change(1);
+        if (keycode==ALLEGRO_KEY_LEFT) changeFinalLoad(-1,audio);
+        if (keycode==ALLEGRO_KEY_RIGHT) changeFinalLoad(1,audio);
     }
     switch (keycode) {
     case ALLEGRO_KEY_ESCAPE:
@@ -220,9 +292,17 @@ bool Game::key(int keycode, AudioManager& audio,GameRenderer& renderer,RuntimeAs
         pause();
         break;
     case ALLEGRO_KEY_ENTER:
-        if (finalStage && finalIntro) finalIntro=false;
-        else if (!pendingRound && !menu && !paused && !bonusActive && !finalStage && duel.state==State::Win)
-            advanceWonDuel(renderer);
+        if (trailFinale.active()) {
+            if (trailFinale.state()==TrailFinale::Phase::Result) click(audio,renderer);
+        } else if (finalStage && finalIntro) finalIntro=false;
+        else if (finalStage && finalWheel.isTieBreak()) {
+            if (finalWheel.canSpin())
+                beginFinalWheel(std::uniform_int_distribution<int>(0,FinalWheel::slots-1)(rng),audio);
+            else if (!finalWheel.pull()) finishFinalWheel(renderer);
+        } else if (!pendingRound && !menu && !paused && !bonusActive && !finalStage) {
+            if (duel.state==State::Win) advanceWonDuel(renderer);
+            if (duel.state==State::Draw) newDuel(duel.round,renderer);
+        }
         break;
     case ALLEGRO_KEY_F1: audio.play(Event::Shot, 1, "F1"); break;
     case ALLEGRO_KEY_F2: audio.play(Event::Ready, 1, "F2"); break;
@@ -242,20 +322,31 @@ bool Game::key(int keycode, AudioManager& audio,GameRenderer& renderer,RuntimeAs
 void Game::update(AudioManager& audio,GameRenderer& renderer) {
     using Scene = AudioManager::Scene;
     const auto scene = paused ? Scene::Paused : menu ? Scene::Menu : pendingRound ? Scene::Transition :
-                       finalStage ? Scene::Finale : bonusActive ? Scene::Bonus : Scene::Duel;
+                       (finalStage || trailFinale.active()) ? Scene::Finale : bonusActive ? Scene::Bonus : Scene::Duel;
+    using RoulettePhase=FinalWheel::Phase;
+    const auto roulettePhase=finalWheel.phase();
+    const bool roulette=scene==Scene::Finale && !finalIntro && finalWheel.isTieBreak() &&
+                        roulettePhase!=RoulettePhase::Loading && roulettePhase!=RoulettePhase::Spinning;
+    const bool hush=roulette &&
+        ((roulettePhase==RoulettePhase::Suspense && finalWheel.remaining()<.24f) ||
+         (roulettePhase==RoulettePhase::Empty && finalWheel.age()<.19f) ||
+         (finalWheel.outcomeAge()>=0 && finalWheel.outcomeAge()<FinalWheel::outcomeCue));
+    audio.setRouletteTension(roulette ? finalWheel.turnNumber() : 0,hush);
     audio.updateScene(scene,animationGeneration,step);
     if (menu || paused) return;
     if (pendingRound) {
         newDuel(pendingRound,renderer);
         return;
     }
-    if (finalStage) {
+    if (trailFinale.active()) {
+        updateTrailFinale(audio,renderer);
+    } else if (finalStage) {
         using Phase=FinalWheel::Phase;
         const auto events=finalWheel.update(step);
         const auto phase=finalWheel.phase();
 
         const bool spinning=phase==Phase::Spinning;
-        audio.setTension(spinning || phase==Phase::Suspense);
+        audio.setTension(spinning || phase==Phase::Suspense || phase==Phase::PlayerTurn);
         if (spinning) {
             wheelTick-=step;
             if (wheelTick<=0) {
@@ -264,10 +355,17 @@ void Game::update(AudioManager& audio,GameRenderer& renderer) {
             }
         }
         if (events.locked) audio.play(Event::Ready,.75f,"final-stop");
-        if (events.fired) audio.play(Event::Shot,1,"final-discharge");
-        if (events.shattered) audio.play(Event::Glass,1,"final-glass");
+        if (events.empty) audio.playDryFire();
+        const bool tieBreak=finalWheel.isTieBreak();
+        if (!tieBreak && events.fired) audio.play(Event::Shot,1,"final-discharge");
+        if (!tieBreak && events.shattered) audio.play(Event::Glass,1,"final-glass");
+        if (tieBreak && !tieBreakCuePlayed && finalWheel.outcomeAge()>=FinalWheel::outcomeCue) {
+            tieBreakCuePlayed=true;
+            audio.play(Event::Shot,1,"tie-break-outcome");
+        }
         if (events.won) {
-            duel.score*=finalWheel.loaded();
+            if (tieBreak) duel.score+=500; // 延長賽只給原有的回合基本分。
+            else duel.score*=finalWheel.loaded();
             renderer.rememberScore(scores,duel.score);
             audio.play(Event::Win,1,"final");
         }
@@ -285,6 +383,7 @@ void Game::update(AudioManager& audio,GameRenderer& renderer) {
         audio.setTension(bonus.inside && !bonus.started && !bonus.finished);
     } else {
         const bool wasSlow=duel.feedback.scale<.999f;
+        const auto previousState=duel.state;
         duel.update(step);
         const bool slow=duel.feedback.scale<.999f;
         if (wasSlow!=slow) renderer.recordSlowMotion(slow,duel.feedback.scale);
@@ -296,11 +395,14 @@ void Game::update(AudioManager& audio,GameRenderer& renderer) {
         }
         duel.events.clear();
         audio.setTension(duel.state == State::Countdown);
+        // 只在進入結算狀態時計一次，避免停在平手畫面時重複累計。
+        if (previousState!=State::Draw && duel.state==State::Draw && ++tiedDuels==drawsToTieBreak)
+            openFinalWheel(renderer,true);
     }
 }
 
 void Game::drawFrame(GameRenderer& renderer, ALLEGRO_DISPLAY* display, bool muted,StressRun& stress,RuntimeAssets& assets) {
-    const bool recording=stress.previewBitmap && (!stress.campaign || finalStage);
+    const bool recording=stress.previewBitmap && (!stress.campaign || finalStage || trailFinale.active());
     if (recording) al_set_target_bitmap(stress.previewBitmap.get());
     ALLEGRO_TRANSFORM screen;
     al_identity_transform(&screen);
@@ -308,13 +410,14 @@ void Game::drawFrame(GameRenderer& renderer, ALLEGRO_DISPLAY* display, bool mute
                        al_get_display_height(display) / 720.f);
     al_use_transform(&screen);
     if (pendingRound) renderer.drawTransition(pendingRound);
-    else if (finalStage && finalIntro) renderer.drawFinalIntro(duel.mouse);
-    else if (finalStage) renderer.drawFinal(finalWheel,duel.score,scores.best(),finalist);
+    else if (trailFinale.active()) renderer.drawTrailFinale(trailFinale,duel.mouse,scores.best());
+    else if (finalStage && finalIntro) renderer.drawFinalIntro(duel.mouse,finalWheel.isTieBreak(),duel.round);
+    else if (finalStage) renderer.drawFinal(finalWheel,duel.score,scores.best(),finalist,duel.round);
     else if (bonusActive) renderer.drawBonus(bonus,duel.mouse);
     else renderer.draw(duel,menu,muted,scores.best());
     if (paused) {
         const int points=pendingRound ? 0 : bonusActive ? bonus.score :
-                         std::max(0,duel.score-(finalStage ? finalStartScore : roundStartScore));
+                         std::max(0,duel.score-(finalStage ? finalStartScore : trailFinale.active() ? trailFinale.baseScore() : roundStartScore));
         renderer.drawPause(pauseSelection,duel.score,scores.best(),points);
     }
     if (recording) {
@@ -340,7 +443,10 @@ int Game::run() {
     std::unique_ptr<ALLEGRO_EVENT_QUEUE, decltype(&al_destroy_event_queue)> queue(nullptr, al_destroy_event_queue);
     RuntimeAssets assets;
     if (!assets.init()) return 5;
-    const bool qa=std::getenv("HIGHNOON_STRESS_SECONDS") || std::getenv("HIGHNOON_QA");
+    const char* previewSetting=std::getenv("HIGHNOON_PREVIEW_TIE_BREAK");
+    const bool previewTieBreak=previewSetting && std::string(previewSetting)=="1";
+    const bool previewTrail=std::getenv("HIGHNOON_PREVIEW_TRAIL_FINALE")!=nullptr;
+    const bool qa=previewTieBreak || previewTrail || std::getenv("HIGHNOON_STRESS_SECONDS") || std::getenv("HIGHNOON_QA");
     scores.open(assets.resolve(qa ? "qa-highscore.txt" : "highscore.txt"));
     assets.log()<<"High score loaded: "<<scores.best()<<'\n';
     const auto init = [&](bool ok, const char* name) {
@@ -375,6 +481,17 @@ int Game::run() {
     al_register_event_source(queue.get(), al_get_keyboard_event_source());
     duel.reset();
     renderer.configure(duel);
+    if (previewTieBreak) {
+        menu=false;
+        tiedDuels=drawsToTieBreak;
+        openFinalWheel(renderer,true);
+        assets.log()<<"Interactive preview: five-draw roulette intro\n";
+    } else if (previewTrail) {
+        menu=false;
+        newDuel(9,renderer);
+        openTrailFinale();
+        assets.log()<<"Interactive preview: last shot finale\n";
+    }
     StressRun stress;
     if (const char* setting=std::getenv("HIGHNOON_STRESS_SECONDS"))
         stress.limit=std::clamp(std::strtod(setting,nullptr),0.,3600.);
@@ -401,6 +518,15 @@ int Game::run() {
         }
         stress.comparison=std::getenv("HIGHNOON_QA_DUEL_COMPARE")!=nullptr;
         stress.castCheck=std::getenv("HIGHNOON_QA_CAST_CHECK")!=nullptr;
+        if (const char* mode=std::getenv("HIGHNOON_QA_TRAIL_FINALE")) {
+            if (std::string(mode)=="hit") stress.trailShot=1;
+            if (std::string(mode)=="miss") stress.trailShot=0;
+        }
+        if (const char* slot=std::getenv("HIGHNOON_QA_TIE_BREAK_SLOT")) {
+            if (slot[0]=='0' && slot[1]=='\0') stress.tieBreakSlot=0;
+            if (slot[0]=='4' && slot[1]=='\0') stress.tieBreakSlot=4;
+            if (slot[0]=='5' && slot[1]=='\0') stress.tieBreakSlot=5;
+        }
         stress.pauseCheck=std::getenv("HIGHNOON_QA_PAUSE_CHECK")!=nullptr;
         stress.neckCheck=std::getenv("HIGHNOON_QA_NECK_CHECK")!=nullptr;
         if (const auto* bonusStage=std::getenv("HIGHNOON_QA_BONUS_STAGE"))
@@ -461,7 +587,7 @@ int Game::run() {
             update(audio,renderer);
             drawFrame(renderer, display.get(), audio.isMuted(),stress,assets);
             profiler.sample(started,al_get_time(),!menu && !paused &&
-                            (pendingRound || (!bonusActive && !finalStage)));
+                            (pendingRound || (!bonusActive && !finalStage && !trailFinale.active())));
             if (firstFrame) {
                 assets.log() << "First frame presented: " << al_get_display_width(display.get())
                              << 'x' << al_get_display_height(display.get()) << '\n';

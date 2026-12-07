@@ -9,6 +9,7 @@
 #include "RealtimeDuel.h"
 #include "RuntimeAssets.h"
 #include "ScoreRecord.h"
+#include "TrailFinale.h"
 #include "WesternProps.h"
 
 class GameRenderer {
@@ -30,6 +31,8 @@ class GameRenderer {
 
     void drawDuelStatus(const Duel& duel, ALLEGRO_COLOR cream);
 
+    void drawDeathResult(const char* result,const char* action,int best);
+    void drawTieBreakScene(const FinalWheel& wheel,int score,int best,int round);
     void drawContinueButton(Vec mouse, ALLEGRO_COLOR cream);
 
     void drawDuelScore(const Duel& duel, ALLEGRO_COLOR cream);
@@ -57,9 +60,10 @@ public:
     explicit GameRenderer(RuntimeAssets& assets);
     ~GameRenderer();
     bool ready();
-    void drawFinalIntro(Vec mouse);
+    void drawTrailFinale(const TrailFinale& finale,Vec mouse,int best);
+    void drawFinalIntro(Vec mouse,bool tieBreak,int round);
 
-    void drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor);
+    void drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor,int round);
 
-    void draw(const Duel& d, bool menu, bool muted, int best);
+    void draw(const Duel& d,bool menu,bool muted,int best);
 };

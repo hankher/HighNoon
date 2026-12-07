@@ -4,11 +4,113 @@
 #include <allegro5/allegro_ttf.h>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <stdexcept>
 
 namespace {
 constexpr float PI = 3.14159265f;
 ALLEGRO_COLOR rgb(int r, int g, int b) { return al_map_rgb(r, g, b); }
+
+// Layer tapered limbs, fabric and a rim light so the gesture reads against a dark arena.
+void drawRouletteSilhouette(Vec feet,float facing,float lift,float fall,bool flash) {
+    const auto coat=rgb(31,23,19), dark=rgb(18,15,14);
+    const auto leather=rgb(40,29,24), rim=rgb(114,84,56);
+    const float rotation=fall*1.38f;
+    const Vec origin=feet+Vec{-facing*fall*118.f,-fall*12.f};
+    const float cosine=std::cos(rotation), sine=std::sin(rotation);
+    const auto point=[&](Vec local) {
+        return origin+Vec{facing*(local.x*cosine+local.y*sine),-local.x*sine+local.y*cosine};
+    };
+    const auto shape=[&](std::initializer_list<Vec> outline,ALLEGRO_COLOR color) {
+        float vertices[32];
+        unsigned count=0;
+        for (const auto local:outline) {
+            const auto p=point(local);
+            vertices[count++]=p.x;
+            vertices[count++]=p.y;
+        }
+        // Allegro expects a consistent winding. Facing the other way mirrors it.
+        const unsigned points=count/2;
+        float area=0;
+        for (unsigned i=0;i<points;++i) {
+            const unsigned a=2*i,b=2*((i+1)%points);
+            area+=vertices[a]*vertices[b+1]-vertices[b]*vertices[a+1];
+        }
+        if (area>0) {
+            for (unsigned i=0;i<points/2;++i) {
+                const unsigned a=2*i,b=2*(points-1-i);
+                std::swap(vertices[a],vertices[b]);
+                std::swap(vertices[a+1],vertices[b+1]);
+            }
+        }
+        al_draw_filled_polygon(vertices,points,color);
+    };
+    const auto edge=[&](Vec a,Vec b,float width,ALLEGRO_COLOR color) {
+        a=point(a);
+        b=point(b);
+        al_draw_line(a.x,a.y,b.x,b.y,color,width);
+    };
+    const auto limb=[&](Vec a,Vec b,float upper,float lower,ALLEGRO_COLOR color) {
+        const Vec delta=b-a;
+        const Vec normal=Vec{-delta.y,delta.x}*(.5f/std::max(1.f,length(delta)));
+        shape({a+normal*upper,b+normal*lower,b-normal*lower,a-normal*upper},color);
+    };
+
+    al_draw_filled_ellipse(origin.x,feet.y-1,39+fall*98,8,combatEffects::tint(8,5,4,.42f));
+    const Vec rearKnee{-24+16*fall,-46-9*fall}, frontKnee{19+8*fall,-48+4*fall};
+    const Vec rearBoot{-30,-12}, frontBoot{31,-13};
+    limb({-12,-112},rearKnee,26,18,dark);
+    limb(rearKnee,rearBoot,18,15,dark);
+    shape({{-40,-34},{-23,-34},{-21,-15},{-9,-8},{-10,-3},{-43,-3},{-44,-9}},dark);
+    limb({10,-110},frontKnee,27,18,coat);
+    limb(frontKnee,frontBoot,18,15,coat);
+    shape({{23,-33},{41,-34},{40,-15},{54,-8},{54,-2},{23,-2},{20,-8}},leather);
+    edge({42,-12},{52,-6},1.3f,rim);
+
+    const float lean=8*lift;
+    const Vec shoulder{4+lean,-169-3*lift};
+    const Vec farElbow{-24-7*fall,-125+20*fall};
+    const Vec farHand{-17-21*fall,-103+28*fall};
+    limb(shoulder+Vec{-13,4},farElbow,22,16,dark);
+    limb(farElbow,farHand,15,11,dark);
+    shape({{-16+lean,-171},{-6+lean,-184},{15+lean,-181},{23+lean,-170},
+           {22,-144},{19,-120},{26,-95+11*fall},{5,-91},{-8,-100},
+           {-28,-97-8*fall},{-23,-121},{-24,-145}},coat);
+    edge({23+lean,-170},{22,-144},1.4f,rim);
+    edge({12+lean,-178},{4,-153},1.2f,rim);
+    edge({21,-119},{24,-98+11*fall},1.1f,rim);
+    shape({{-20,-123},{20,-124},{21,-118},{-21,-117}},leather);
+    shape({{9,-124},{15,-124},{15,-118},{9,-118}},rim);
+
+    // Raise the near arm and fold it across the active character's own shape.
+    const Vec elbow{25+34*lift+16*fall,-130-19*lift+13*fall};
+    const Vec hand{24+8*lift+27*fall,-102-77*lift+23*fall};
+    limb(shoulder+Vec{7,0},elbow,21,16,leather);
+    const auto elbowPoint=point(elbow);
+    al_draw_filled_circle(elbowPoint.x,elbowPoint.y,7.7f,leather);
+    limb(elbow,hand,16,12,leather);
+    edge(elbow+Vec{0,-6},hand+Vec{0,-5},1.25f,rim);
+    const auto handPoint=point(hand);
+    al_draw_filled_ellipse(handPoint.x,handPoint.y,6,7,coat);
+    if (lift>.1f) limb(hand+Vec{5,-4},hand+Vec{11-30*lift,-17},10,7,dark);
+
+    shape({{-7+lean,-179},{11+lean,-179},{13+lean,-192},{0+lean,-200},{-8+lean,-199}},leather);
+    shape({{-10+lean,-219},{13+lean,-219},{19+lean,-209},{20+lean,-202},
+           {26+lean,-196},{20+lean,-192},{19+lean,-184},{10+lean,-181},
+           {1+lean,-186},{-9+lean,-193},{-14+lean,-205}},coat);
+    edge({20+lean,-202},{26+lean,-196},1.1f,rim);
+    shape({{-18+lean,-219},{-13+lean,-241},{-5+lean,-245},{9+lean,-242},
+           {19+lean,-245},{25+lean,-240},{27+lean,-218}},dark);
+    shape({{-40+lean,-224},{-30+lean,-227},{-15+lean,-222},{23+lean,-221},
+           {43+lean,-225},{45+lean,-219},{33+lean,-215},{-23+lean,-214}},leather);
+    edge({-12+lean,-224},{25+lean,-225},1.45f,rim);
+    if (flash) {
+        const auto light=point(hand+Vec{-16,-15});
+        al_draw_filled_circle(light.x,light.y,20,rgb(253,180,97));
+        al_draw_filled_circle(light.x,light.y,7,rgb(255,235,187));
+    }
+}
+
 }
 
 ALLEGRO_BITMAP* GameRenderer::arena(int round) {
@@ -56,32 +158,34 @@ void GameRenderer::drawDuelCylinder(int ammo, bool hovering, ALLEGRO_COLOR cream
     }
     al_draw_filled_circle(85, 635, 8, rgb(150,148,139));
     char text[64];
-    std::snprintf(text, sizeof(text), "彈藥 %d / 6", ammo);
+    std::snprintf(text, sizeof(text), "剩餘子彈 %d／6", ammo);
     label(155, 610, text, cream, 2, ALLEGRO_ALIGN_LEFT);
-    label(155, 639, "滑鼠停留輪盤開始倒數", cream, 1.4f, ALLEGRO_ALIGN_LEFT);
+    label(155, 639, "將滑鼠停在左下角的輪盤", cream, 1.4f, ALLEGRO_ALIGN_LEFT);
  }
 
 void GameRenderer::drawDuelStatus(const Duel& duel, ALLEGRO_COLOR cream) {
     constexpr std::array<const char*,9> introductions{
-        "第一關：初試身手", "第二關：沉著應戰", "第三關：荒野獵人",
-        "第四關：沙塵與鋼鐵", "第五關：亡命之徒", "第六關：賞金獵人",
-        "第七關：西部警長", "第八關：高手對決", "第九關：傳奇決鬥"
+        "第一關｜鎮口試槍", "第二關｜法院廣場", "第三關｜峽谷交易站",
+        "第四關｜邊境旅店", "第五關｜溪邊金礦", "第六關｜沙漠車站",
+        "第七關｜牧牛小鎮", "第八關｜牧場圍欄", "第九關｜山路驛站"
     };
-    char countdown[32];
+    char countdown[96];
     const char* message = nullptr;
     switch (duel.state) {
-        case State::Waiting: message = "準備拔槍"; break;
+        case State::Waiting: message = "準備!"; break;
         case State::Countdown:
             std::snprintf(countdown, sizeof(countdown), "%d", int(std::ceil(duel.countdown)));
             message = countdown;
             break;
         case State::Fighting:
-            if (duel.elapsed < .6f) message = "開始！";
+            if (duel.elapsed < .6f) message = "開槍！";
             break;
         case State::Resolving: break;
-        case State::Win: message = "勝利！"; break;
-        case State::Lose: message = "落敗，點擊重新開始"; break;
-        case State::Draw: message = "平手，點擊重試"; break;
+        case State::Win: message = "你贏了！"; break;
+        case State::Lose: message = "戰敗，點一下重新開始"; break;
+        case State::Draw:
+            message="平手，點一下再戰";
+            break;
     }
     if (duel.state == State::Waiting || duel.state == State::Countdown) {
         const auto index = duel.round >= 1 && duel.round <= 8 ? duel.round - 1 : 8;
@@ -96,25 +200,41 @@ void GameRenderer::drawContinueButton(Vec mouse, ALLEGRO_COLOR cream) {
         ContinueButton::right, ContinueButton::bottom, 6, 6, hovered ? rgb(149,104,59) : rgb(94,65,39));
     al_draw_rounded_rectangle(ContinueButton::left, ContinueButton::top,
         ContinueButton::right, ContinueButton::bottom, 6, 6, combatEffects::tint(235,200,149,.65f), 1.f);
-    label(640, 559, "繼續（Enter）", cream, 1.75f);
+    label(640, 559, "下一關", cream, 1.75f);
  }
+
+void GameRenderer::drawDeathResult(const char* result,const char* action,int best) {
+    const auto border=rgb(173,82,59);
+    const auto cream=rgb(249,213,187);
+    al_draw_filled_rectangle(0,0,1280,720,combatEffects::tint(11,6,6,.68f));
+    al_draw_filled_rounded_rectangle(350,190,930,524,9,9,rgb(34,17,16));
+    al_draw_rounded_rectangle(350,190,930,524,9,9,border,2.f);
+    al_draw_line(406,269,536,269,border,2.f);
+    al_draw_line(744,269,874,269,border,2.f);
+    label(640,210,"死亡",rgb(255,178,149),6.7f);
+    label(640,335,result,cream,2.1f);
+    char record[64];
+    std::snprintf(record,sizeof(record),"最高分　%d",best);
+    label(640,384,record,cream,1.65f);
+    al_draw_filled_rounded_rectangle(451,444,829,499,5,5,rgb(115,54,42));
+    label(640,457,action,cream,1.8f);
+}
 
 void GameRenderer::drawDuelScore(const Duel& duel, ALLEGRO_COLOR cream) {
     al_draw_filled_rounded_rectangle(425,250,855,520,8,8,al_map_rgba(20,15,10,225));
     char line[160];
-    std::snprintf(line, sizeof(line), "命中率：%d / %d  +%d", duel.hits, duel.shots, duel.result.accuracy);
+    std::snprintf(line, sizeof(line), "命中 %d／%d 發　+%d", duel.hits, duel.shots, duel.result.accuracy);
     label(640, 275, line, cream, 2);
-    std::snprintf(line, sizeof(line), "時間：%.2f 秒  +%d", duel.elapsed, duel.result.speed);
+    std::snprintf(line, sizeof(line), "對戰時間 %.2f 秒　+%d", duel.elapsed, duel.result.speed);
     label(640, 315, line, cream, 2);
-    std::snprintf(line, sizeof(line), "剩餘血量：%.0f  +%d", duel.player.hp, duel.result.health);
+    std::snprintf(line, sizeof(line), "剩餘血量 %.0f　+%d", duel.player.hp, duel.result.health);
     label(640, 355, line, cream, 2);
-    std::snprintf(line, sizeof(line), "勝利 +%d｜本關 +%d", duel.result.base, duel.result.total());
+    std::snprintf(line, sizeof(line), "勝利 +%d｜本關得分 +%d", duel.result.base, duel.result.total());
     label(640, 400, line, cream, 2);
-    std::snprintf(line, sizeof(line), "累積分數 %d", duel.score);
+    std::snprintf(line, sizeof(line), "總分 %d", duel.score);
     label(640, 455, line, cream, 3);
 
     drawContinueButton(duel.mouse, cream);
-    if (duel.player.gun.ammo > 0) label(640, 613, "點擊戰場可繼續射擊", cream, 1.4f);
  }
 
 void GameRenderer::toggleHitOverlay() {
@@ -138,12 +258,12 @@ void GameRenderer::drawPause(int selected,int score,int best,int roundPoints) {
     al_draw_filled_rounded_rectangle(401,165,879,590,9,9,rgb(39,26,19));
     al_draw_rounded_rectangle(401,165,879,590,9,9,rgb(147,109,70),2);
     char text[96];
-    std::snprintf(text,sizeof(text),"累積分數　%d",score);
+    std::snprintf(text,sizeof(text),"總分　%d",score);
     label(640,193,text,ink,3.3f);
-    std::snprintf(text,sizeof(text),"本關　%d　　歷史最高　%d",roundPoints,best);
+    std::snprintf(text,sizeof(text),"本關得分 %d　｜　最高分 %d",roundPoints,best);
     label(640,255,text,ink,1.75f);
     constexpr std::array<const char*,PauseMenu::Count> options{
-        "繼續遊戲","重來本關","回主選單"
+        "繼續遊戲","重玩本關","回主選單"
     };
     for (int row=0;row<PauseMenu::Count;++row) {
         const float top=PauseMenu::top+row*PauseMenu::spacing;
@@ -171,7 +291,7 @@ void GameRenderer::drawTransition(int round) {
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
     al_draw_filled_rectangle(0,0,1280,720,combatEffects::tint(20,13,9,.68f));
     char stage[72];
-    std::snprintf(stage,sizeof(stage),"進入第 %d 關",round);
+    std::snprintf(stage,sizeof(stage),"前往第 %d 關",round);
     label(640,297,stage,rgb(248,219,170),3.6f);
  }
 
@@ -233,7 +353,7 @@ void GameRenderer::drawBonus(const Bonus& b,Vec mouse) {
 
     al_draw_filled_rectangle(0,0,1280,110,combatEffects::tint(25,18,12,.82f));
     char buffer[256];
-    std::snprintf(buffer,sizeof(buffer),"獎勵關卡 %d：%s｜時間 %02d",b.stage,b.introTitle(),int(std::ceil(b.remaining)));
+    std::snprintf(buffer,sizeof(buffer),"獎勵關 %d｜%s｜剩餘 %02d 秒",b.stage,b.introTitle(),int(std::ceil(b.remaining)));
     label(640,22,buffer,cream,2);
     label(640,58,b.introBody(),rgb(228,201,160),1.45f);
     al_draw_filled_circle(85,635,59,rgb(42,40,36));
@@ -243,21 +363,21 @@ void GameRenderer::drawBonus(const Bonus& b,Vec mouse) {
         al_draw_filled_circle(85+31*std::cos(a),635+31*std::sin(a),12,
                               i<b.player.gun.ammo ? rgb(200,158,72) : rgb(20,20,19));
     }
-    std::snprintf(buffer,sizeof(buffer),"彈藥 %d / 6",b.player.gun.ammo);
+    std::snprintf(buffer,sizeof(buffer),"剩餘子彈 %d／6",b.player.gun.ammo);
     label(155,610,buffer,cream,2,ALLEGRO_ALIGN_LEFT);
     if (!b.started) {
         label(640,158,b.introTitle(),cream,3.5f);
         if (b.inside) std::snprintf(buffer,sizeof(buffer),"%d",int(std::ceil(b.countdown)));
-        else std::snprintf(buffer,sizeof(buffer),"滑鼠移至左下輪盤準備");
+        else std::snprintf(buffer,sizeof(buffer),"滑鼠移到左下角的輪盤，等倒數");
         label(640,272,buffer,cream,2.4f);
-    } else if (b.elapsed<.6f) label(640,145,"開始！",cream,4);
+    } else if (b.elapsed<.6f) label(640,145,"開槍！",cream,4);
     else if (!b.finished) al_draw_circle(mouse.x,mouse.y,12,cream,2);
     if (b.finished) {
         al_draw_filled_rectangle(0,0,1280,720,combatEffects::tint(0,0,0,.63f));
-        label(640,270,b.failed ? "挑戰失敗" : "挑戰完成",cream,5);
-        std::snprintf(buffer,sizeof(buffer),"%d 分｜命中 %d 次",b.score,b.hits);
+        label(640,270,b.failed ? "挑戰失敗" : "挑戰結束",cream,5);
+        std::snprintf(buffer,sizeof(buffer),"得分 %d｜命中 %d 次",b.score,b.hits);
         label(640,350,buffer,cream,3);
-        label(640,430,"點擊繼續",cream,2);
+        label(640,430,"點一下繼續",cream,2);
     }
  }
 
@@ -283,46 +403,67 @@ bool GameRenderer::ready() {
   return font && town && realtime.available();
  }
 
-void GameRenderer::drawFinalIntro(Vec mouse) {
+namespace {
+const char* rouletteOpponent(int round) {
+    constexpr std::array<const char*,9> names{
+        "鎮口槍手", "副警長", "亡命徒", "女亡命徒", "淘金客",
+        "賞金獵人", "警長", "牧場主", "驛站護衛"
+    };
+    return round>=1 && round<=int(names.size()) ? names[round-1] : "對手";
+}
+
+std::string rouletteMatchup(int round) {
+    return std::string("對決對象　")+rouletteOpponent(round);
+}
+}
+
+void GameRenderer::drawFinalIntro(Vec mouse,bool tieBreak,int round) {
     using combatEffects::tint;
     const auto cream=rgb(245,217,174);
     al_draw_scaled_bitmap(town,0,0,al_get_bitmap_width(town),al_get_bitmap_height(town),0,0,1280,720,0);
     al_draw_filled_rectangle(0,0,1280,720,tint(11,8,7,.83f));
     al_draw_filled_rounded_rectangle(215,124,1065,620,9,9,rgb(32,22,17));
     al_draw_rounded_rectangle(215,124,1065,620,9,9,rgb(139,103,65),2);
-    label(640,158,"最終關：俄羅斯輪盤",cream,4.2f);
-    label(640,262,"使用畫面上的加減按鈕或左右方向鍵，選擇 1 至 5 發。",cream,2.05f);
-    label(640,310,"點擊「開始挑戰」後，輪盤會隨機停在六格之一。",cream,2.05f);
-    label(640,358,"抽中空格，累積分數乘上裝彈數。",cream,2.05f);
-    label(640,406,"裝彈越多，倍率越高，抽中空格的機率越低。",cream,2.05f);
-    label(640,454,"抽中有子彈的格子，本局分數歸零，從第一關重新開始。",cream,2.05f);
+    if (tieBreak) {
+        label(640,158,"平手五次，俄羅斯輪盤",cream,4.2f);
+        label(640,224,rouletteMatchup(round).c_str(),cream,2.35f);
+        label(640,284,"用畫面上的 ＋／－ 或左右鍵裝 1 到 5 發，再旋轉彈匣。",cream,2.05f);
+        label(640,340,"你先，雙方輪流扣動扳機。",cream,2.05f);
+        label(640,396,"賭上性命，直到一人倒下。",cream,2.05f);
+        drawContinueButton(mouse,cream);
+        return;
+    }
+    label(640,158,"最終關｜俄羅斯輪盤",cream,4.2f);
+    label(640,258,"用畫面上的 ＋／－ 或左右鍵裝 1 到 5 發，再轉盤。",cream,2.05f);
+    label(640,324,"轉到空格，總分乘上裝彈數。",cream,2.05f);
+    label(640,390,"轉到有子彈的格子，總分歸零，回第一關。",cream,2.05f);
     drawContinueButton(mouse, cream);
  }
 
-void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor) {
+void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor,int round) {
     using Phase=FinalWheel::Phase;
     using combatEffects::tint;
+    const bool tieBreak=wheel.isTieBreak();
     const auto phase=wheel.phase();
+    if (tieBreak && phase!=Phase::Loading && phase!=Phase::Spinning) {
+        drawTieBreakScene(wheel,score,best,round);
+        return;
+    }
     const auto cream=rgb(245,217,174);
     const float time=wheel.age();
     al_clear_to_color(rgb(22,14,12));
     if (phase==Phase::Breaking || phase==Phase::Lost) {
         brokenDisplay.draw(phase==Phase::Lost ? 1.18f+std::min(time,.8f) : time,town);
-        if (phase==Phase::Lost) {
-            al_draw_filled_rectangle(0,0,1280,720,tint(9,5,5,.46f));
-            al_draw_filled_rounded_rectangle(342,466,938,676,9,9,tint(24,12,12,.88f));
-            label(640,484,"你已死亡",rgb(249,167,133),4.2f);
-            label(640,548,"命運終結於此。",cream,2.2f);
-            al_draw_filled_rounded_rectangle(520,596,760,650,6,6,rgb(116,59,43));
-            label(640,610,"重新挑戰",cream,2);
-        }
+        if (phase==Phase::Lost) drawDeathResult("總分歸零。","點擊回第一關",best);
         return;
     }
 
-    al_draw_scaled_bitmap(town,0,0,al_get_bitmap_width(town),al_get_bitmap_height(town),0,0,1280,720,0);
-    al_draw_filled_rectangle(0,0,1280,720,tint(11,8,7,.83f));
-    if (phase==Phase::Loading) brokenDisplay.reset();
+    auto* backdrop=tieBreak ? arena(round) : town;
+    al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
+    al_draw_filled_rectangle(0,0,1280,720,tint(11,8,7,tieBreak ? .65f : .83f));
+    if (phase==Phase::Loading && !tieBreak) brokenDisplay.reset();
     label(640,52,"俄羅斯輪盤",cream,4.5f);
+    if (tieBreak) label(640,113,rouletteMatchup(round).c_str(),cream,2.f);
     if (phase!=Phase::Firing && (phase!=Phase::Suspense || time<.49f)) {
         const float zoom=phase==Phase::Suspense ? 1.08f+smooth01(time/.5f)*.34f :
                          phase==Phase::Won ? 1.16f : 1.08f;
@@ -337,13 +478,13 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
         characters.draw(actor,{600,357});
         al_use_transform(&previous);
     }
-    if (phase==Phase::Firing || (phase==Phase::Suspense && time>.23f)) {
+    if (!tieBreak && (phase==Phase::Firing || (phase==Phase::Suspense && time>.23f))) {
         const float approach=phase==Phase::Firing ? 1.f : smooth01((time-.23f)/.45f);
         finalVisual::barrel(approach,phase==Phase::Firing ? std::sin(time*24.f)*.57f : 0.f,props);
         if (phase==Phase::Firing) {
             brokenDisplay.capture();
             finalVisual::discharge(time);
-        } else label(640,534,"輪盤已停止",cream,2.7f);
+        }
         return;
     }
     const float x=640,y=321;
@@ -362,7 +503,7 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
         al_draw_filled_circle(slot.x,slot.y,31,rgb(18,17,15));
         al_draw_filled_circle(slot.x,slot.y+2,26,rgb(7,7,7));
         al_draw_circle(slot.x,slot.y,29,selected ? rgb(244,179,102) : rgb(129,109,78),2.1f);
-        if (!wheel.occupied(i)) continue;
+        if ((tieBreak && phase!=Phase::Loading) || !wheel.occupied(i)) continue;
         const float insertion=smooth01(wheel.insertion(i));
         const Vec start{975,525};
         finalVisual::casing(start+(slot-start)*insertion,.91f+insertion*.39f,insertion>.83f);
@@ -376,22 +517,29 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
                                   tint(245,199,107,.69f));
         }
         char result[100];
-        label(640,511,"你活了下來",cream,3.5f);
-        label(640,555,"你成為了西部傳奇。",cream,2.0f);
-        std::snprintf(result,sizeof(result),"最終分數 %d　｜　最高分 %d",score,best);
+        label(640,511,"你還站著",cream,3.5f);
+        label(640,555,"恭喜你贏得成為西部傳奇。",cream,2.0f);
+        std::snprintf(result,sizeof(result),"本局總分 %d　｜　最高分 %d",score,best);
         label(640,598,result,cream,1.85f);
-        label(640,648,"點擊返回選單",cream,1.7f);
+        label(640,648,"回主選單",cream,1.7f);
         return;
     }
     if (phase!=Phase::Loading) {
-        label(640,533,phase==Phase::Spinning ? "輪盤旋轉中……" : "輪盤已停止",cream,2.8f);
+        if (phase==Phase::Spinning) label(640,533,"輪盤轉動中……",cream,2.8f);
         return;
     }
     char stats[128];
-    std::snprintf(stats,sizeof(stats),"子彈 %d / 6　｜　分數 ×%d",wheel.loaded(),wheel.loaded());
+    if (tieBreak)
+        std::snprintf(stats,sizeof(stats),"已裝 %d／5 發",wheel.loaded());
+    else
+        std::snprintf(stats,sizeof(stats),"已裝 %d／6 發　｜　總分 ×%d",wheel.loaded(),wheel.loaded());
     label(640,486,stats,cream,2);
-    std::snprintf(stats,sizeof(stats),"抽中空位機率 %.1f%%",wheel.successChance()*100);
-    label(640,557,stats,cream,1.6f);
+    if (tieBreak && !wheel.canSpin())
+        label(640,557,wheel.loaded()==0 ? "按 ＋ 裝一發" : "裝彈中……",cream,1.6f);
+    else {
+        std::snprintf(stats,sizeof(stats),"轉到空格的機率 %.1f%%",wheel.successChance()*100);
+        label(640,557,stats,cream,1.6f);
+    }
     for(int i=0;i<2;++i) {
         const float left=i ? 765.f : 415.f;
         const float center=left+50;
@@ -399,11 +547,96 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
         al_draw_filled_rectangle(center-13,568,center+13,572,cream);
         if (i) al_draw_filled_rectangle(center-2,557,center+2,583,cream);
     }
-    al_draw_filled_rounded_rectangle(470,625,810,680,6,6,rgb(120,65,41));
-    label(640,641,"開始挑戰",cream,2.2f);
+    const auto startColor=wheel.canSpin() ? rgb(120,65,41) : rgb(62,55,48);
+    al_draw_filled_rounded_rectangle(470,625,810,680,6,6,startColor);
+    label(640,641,"旋轉",cream,2.2f);
  }
 
-void GameRenderer::draw(const Duel& d, bool menu, bool muted, int best) {
+void GameRenderer::drawTieBreakScene(const FinalWheel& wheel,int score,int best,int round) {
+    using Phase=FinalWheel::Phase;
+    using combatEffects::tint;
+    const auto phase=wheel.phase();
+    const float time=wheel.age();
+    const float outcome=wheel.outcomeAge();
+    const bool playerActive=wheel.playerTurn();
+    const bool won=!playerActive;
+    const auto cream=rgb(245,217,174);
+    const auto tone=rgb(22,17,15);
+    const float pressure=std::min(5u,wheel.turnNumber()-1)/5.f;
+
+    const float sinceCue=outcome-FinalWheel::outcomeCue;
+    const float fall=outcome>=0 ? smooth01((sinceCue-.06f)/.92f) : 0.f;
+    const float focus=outcome>=0 ? 1.f-fall*.65f :
+        phase==Phase::Suspense ? smooth01(time/.83f) :
+        phase==Phase::Empty ? 1.f-smooth01(time/.65f) : 0.f;
+    const float lift=outcome>=0 ? 1.f-fall :
+        phase==Phase::Suspense ? smooth01(time/.52f) :
+        phase==Phase::Empty ? 1.f-smooth01(time/.44f) : 0.f;
+    const bool flash=outcome>=0 && sinceCue>=0 && sinceCue<.085f;
+    const float emptyJolt=phase==Phase::Empty ? std::sin(time*59.f)*std::exp(-time*22.f)*4.f : 0.f;
+    const float zoom=1.f+.03f*pressure+.06f*focus;
+    const auto previous=*al_get_current_transform();
+    ALLEGRO_TRANSFORM camera;
+    al_identity_transform(&camera);
+    al_translate_transform(&camera,-640,-360);
+    al_scale_transform(&camera,zoom,zoom);
+    al_translate_transform(&camera,640+emptyJolt,360);
+    al_compose_transform(&camera,&previous);
+    al_use_transform(&camera);
+
+    auto* backdrop=arena(round);
+    al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
+    al_draw_filled_rectangle(0,0,1280,720,tint(34,22,15,.46f+.14f*focus));
+    if (outcome<0) {
+        const float pulse=.5f+.5f*std::cos(time*(7.f+5.f*pressure));
+        al_draw_ellipse(playerActive ? 436.f : 844.f,562,44+3*pulse,9,tint(240,164,84,.28f+.34f*pulse),2.f);
+    }
+    drawRouletteSilhouette({436,562},1,playerActive ? lift : 0.f,playerActive ? fall : 0.f,flash && playerActive);
+    drawRouletteSilhouette({844,562},-1,playerActive ? 0.f : lift,playerActive ? 0.f : fall,flash && !playerActive);
+    al_use_transform(&previous);
+    al_draw_filled_rectangle(0,0,1280,121,tone);
+    al_draw_filled_rectangle(0,589,1280,720,tone);
+
+    label(640,15,"俄羅斯輪盤",cream,3.4f);
+    label(640,60,rouletteMatchup(round).c_str(),cream,1.8f);
+    char turn[96];
+    std::snprintf(turn,sizeof(turn),"第 %u 槍　｜　%s",wheel.turnNumber(),
+                  playerActive ? "你" : rouletteOpponent(round));
+    label(640,91,turn,cream,1.8f);
+
+    if (phase==Phase::PlayerTurn) {
+        al_draw_filled_rounded_rectangle(470,625,810,680,6,6,rgb(120,65,41));
+        label(640,641,"扣下扳機",cream,2.2f);
+    } else if (phase==Phase::Empty) {
+        constexpr std::array<const char*,6> playerReactions{
+            "真好運！", "運氣真好！", "命真大！",
+            "你又躲過一劫！", "今天運氣站在你這邊！", "這一槍沒事！"
+        };
+        constexpr std::array<const char*,4> opponentReactions{
+            "對手真好運！", "對手命真大！", "對手躲過一劫！", "對手這一槍沒事！"
+        };
+        const unsigned turn=wheel.turnNumber()-1;
+        const unsigned initialSlot=(wheel.selected()+FinalWheel::slots-turn)%FinalWheel::slots;
+        const unsigned variation=initialSlot+turn/2;
+        const char* reaction=playerActive ? playerReactions[variation%playerReactions.size()]
+                                          : opponentReactions[variation%opponentReactions.size()];
+        label(640,607,reaction,cream,2.4f);
+        label(640,656,playerActive ? "換對手" : "換你",cream,1.7f);
+    } else if (phase==Phase::Suspense || (outcome>=0 && outcome<FinalWheel::outcomeCue)) {
+        label(640,635,playerActive ? "你扣下扳機……" : "對手扣下扳機……",cream,2.4f);
+    } else if (outcome>=FinalWheel::outcomeEnd) {
+        if (won) {
+            char text[96];
+            std::snprintf(text,sizeof(text),"存活　+500　｜　總分 %d",score);
+            label(640,601,text,cream,2.5f);
+            label(640,660,"繼續",cream,1.8f);
+        } else {
+            drawDeathResult("總分歸零。","點擊回第一關",best);
+        }
+    }
+}
+
+void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best) {
     al_clear_to_color(rgb(39,30,23));
     auto* backdrop=arena(menu ? 1 : d.round);
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
@@ -419,7 +652,7 @@ void GameRenderer::draw(const Duel& d, bool menu, bool muted, int best) {
     al_draw_filled_rectangle(0,0,1280,720,al_map_rgba(11,8,6,176));
     label(640,156,"正午決鬥",rgb(251,218,158),5.8f);
     char record[96];
-    std::snprintf(record,sizeof(record),"歷史最高分　%d",best);
+    std::snprintf(record,sizeof(record),"最高分　%d",best);
     label(640,281,record,cream,2.2f);
     const auto button=[&](float left,float right,const char* name) {
         const bool hover=d.mouse.x>=left && d.mouse.x<=right && d.mouse.y>=377 && d.mouse.y<=448;
@@ -427,8 +660,8 @@ void GameRenderer::draw(const Duel& d, bool menu, bool muted, int best) {
         al_draw_rounded_rectangle(left,377,right,448,6,6,rgb(180,137,82),1.f);
         label((left+right)*.5f,397,name,cream,2.5f);
     };
-    button(465,815,"開始");
-    constexpr const char* difficultyNames[]{"一般", "困難", "專家"};
+    button(465,815,"開始對決");
+    constexpr const char* difficultyNames[]{"新手", "進階", "傳奇"};
     for (int i=0;i<3;++i) {
         const float left=398.f+i*166.f;
         const bool selected=i==static_cast<int>(d.difficulty);
@@ -436,7 +669,7 @@ void GameRenderer::draw(const Duel& d, bool menu, bool muted, int best) {
                                          selected ? rgb(145,90,48) : rgb(82,52,32));
         label(left+76,489,difficultyNames[i],cream,1.75f);
     }
-    label(640,551,"M：音效　F7：手感　ESC：離開",cream,1.65f);
+    label(640,551,"M 切換音效　F7 重新載入設定　Esc 離開",cream,1.65f);
     return;
  }
  const ALLEGRO_TRANSFORM old = *al_get_current_transform();
@@ -476,14 +709,18 @@ void GameRenderer::draw(const Duel& d, bool menu, bool muted, int best) {
     const auto& actor = side ? d.enemy : d.player;
     al_draw_filled_rectangle(x, 42, x + 420, 62, rgb(38,29,23));
     al_draw_filled_rectangle(x + 3, 45, x + 3 + 414*actor.hp/100, 59, rgb(161,56,42));
-    label(x, 20, side ? "對手" : "玩家", cream, 2, ALLEGRO_ALIGN_LEFT);
+    label(x, 20, side ? "對手" : "你", cream, 2, ALLEGRO_ALIGN_LEFT);
  }
  char round[64];
- std::snprintf(round, sizeof(round), "第 %d / 9 關", d.round);
+ std::snprintf(round, sizeof(round), "第 %d／9 關", d.round);
  label(640, 24, round, cream, 2);
  drawDuelCylinder(d.player.gun.ammo, d.inside, cream);
- drawDuelStatus(d, cream);
- if (d.state == State::Win) drawDuelScore(d, cream);
+ if (d.state==State::Lose && !d.player.alive()) {
+    drawDeathResult("本局結束。","點擊回第一關",best);
+    return;
+ }
+ drawDuelStatus(d,cream);
+ if (d.state==State::Win) drawDuelScore(d, cream);
 
  if (d.canShoot() && !(d.state == State::Win && ContinueButton::contains(d.mouse))) {
     const Vec aim = d.mouse;
@@ -491,5 +728,5 @@ void GameRenderer::draw(const Duel& d, bool menu, bool muted, int best) {
     al_draw_line(aim.x - 17, aim.y, aim.x + 17, aim.y, cream, 1);
     al_draw_line(aim.x, aim.y - 17, aim.x, aim.y + 17, cream, 1);
  }
- label(1240, 680, muted ? "M：解除靜音" : "M：靜音", cream, 1.5f, ALLEGRO_ALIGN_RIGHT);
+ label(1240, 680, muted ? "M 開啟音效" : "M 關閉音效", cream, 1.5f, ALLEGRO_ALIGN_RIGHT);
  }
