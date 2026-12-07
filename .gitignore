@@ -51,3 +51,9 @@ Desktop.ini
 
 # Assimp runtime is installed via the official MSYS2 UCRT64 package.
 /libassimp-6.dll
+
+# macOS native executable and local debugging output
+/HighNoon
+*.dSYM/
+*.dylib
+*.app/

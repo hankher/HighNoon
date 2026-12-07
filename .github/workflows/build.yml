@@ -1,0 +1,66 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 (UCRT64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-allegro
+            mingw-w64-ucrt-x86_64-assimp
+      - name: Build and test
+        shell: msys2 {0}
+        run: |
+          set -e
+          make clean
+          make -j4 release
+          make test
+
+  macos:
+    name: macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: bash setup-mac.sh
+      - name: Build and test
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          make clean
+          make -j3 release
+          make test
+          test "$(lipo -archs ./HighNoon)" = "$EXPECTED_ARCH"
+          otool -L ./HighNoon
+      - name: Verify original assets and import the GLB cast
+        run: |
+          shasum -a 256 -c docs/LOCAL_ASSETS.sha256
+          for model in assets/models/realtime/*.glb assets/models/realtime/cast/*.glb; do
+            echo "Assimp: $model"
+            assimp info "$model" > /dev/null
+          done

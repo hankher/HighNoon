@@ -1,0 +1,57 @@
+# High Noon macOS 安裝指南
+
+支援 Apple Silicon 和 Intel 的原生建置，沿用 Windows 版的 Git 分支、程式碼、模型、背景、動畫與音效。需要能安裝 Homebrew 依賴的 macOS，以及支援 OpenGL 3.3 或以上的顯示環境。Apple Silicon 請使用原生 VS Code 與終端機。 [Homebrew 系統需求](https://docs.brew.sh/Installation) · [Apple Silicon 圖形 API](https://developer.apple.com/videos/play/wwdc2020/10631/)
+
+## 1. 在 VS Code 下載私人專案
+
+1. 用組員的 GitHub 帳號接受私人儲存庫邀請。進入 GitHub 專案頁，從 **Code → HTTPS** 複製網址。
+2. 打開 VS Code，按 `⌘⇧P`，選擇 **Git: Clone**，貼上網址並選擇存放位置。若要求登入 GitHub，使用接受邀請的帳號。
+3. 點 **Open** 開啟下載好的專案，再選 **Terminal → New Terminal**。如果第一次使用 Git 時 macOS 要求安裝 Command Line Tools，先完成安裝，再重試 Clone。
+4. 如果這版仍在開發分支，在 VS Code 終端機切換。已合併到 `main` 時，可跳過這步。
+
+~~~bash
+git fetch origin
+git switch feature/macos-support
+~~~
+
+注意 GitHub 需要先收到這條分支。第一次切換時 Git 會追蹤同名遠端分支。日後在相同分支更新可用 `git pull --ff-only`。
+
+## 2. 安裝依賴
+
+在專案根目錄執行：
+
+~~~bash
+bash setup-mac.sh
+~~~
+
+腳本會使用或安裝官方 Homebrew，並安裝 Allegro、Bullet、Assimp、GLEW、pkgconf。若看到 Xcode Command Line Tools 安裝視窗，完成後重跑同一行。Apple Silicon 使用原生 arm64 Homebrew，Intel 使用原生 x86_64 Homebrew。原版遊戲素材包含在私人 Git 分支內。 [Homebrew](https://brew.sh/) · [MSYS2 Windows 安裝指南](docs/COLLABORATOR_SETUP.md)
+
+## 3. 編譯與啟動
+
+~~~bash
+./run-mac.sh
+~~~
+
+啟動腳本會從專案根目錄執行 `make run`。若要分開執行：
+
+~~~bash
+make release
+make test
+make run
+~~~
+
+如果 Homebrew 剛安裝且 `make` 找不到套件，重新開啟終端機，依安裝程式提示執行 `brew shellenv` 的設定，或使用 `./run-mac.sh`。Mac 的執行檔是根目錄的 `HighNoon`，在包含 `assets/` 的原位置也能直接執行。移動時請一起保留素材目錄。Windows 的執行檔仍是 `HighNoon.exe`。
+
+## 4. 試玩驗收
+
+- 用滑鼠移到準備區再開始對決，按 Esc 開啟暫停選單。筆電若把 F1、F2、F3 當作亮度或音量，可用 Fn 搭配對應功能鍵。
+- 測試五次平手輪盤與最後一關後的結尾。關閉上一個遊戲視窗後再跑下一個指令。
+
+~~~bash
+HIGHNOON_PREVIEW_TIE_BREAK=1 ./run-mac.sh
+HIGHNOON_PREVIEW_TRAIL_FINALE=1 ./run-mac.sh
+~~~
+
+- 有問題時，查看專案根目錄的 `asset_log.txt`。若卡在 OpenGL 初始化，請保留 OpenGL／GLEW 版本訊息。也可執行 `uname -m` 與 `file ./HighNoon` 核對原生架構。
+- 本次已在 Windows 乾淨副本完成 clean、release、test、run 與九場決鬥載入測試。另以暫存副本要求 OpenGL 3.3 Core Profile，確認同一套 GLSL 能初始化、載入角色並顯示首幀。
+- GitHub Actions 在 arm64 與 x86_64 分別建置、執行核心與物理測試，核對 Mach-O 架構及素材校驗碼，並使用 Assimp 命令列匯入現有 GLB。Mac 實機的 Cocoa 視窗、OpenGL 著色器與 GPU 畫面、音訊輸出、滑鼠與鍵盤手感、全關卡遊玩仍需組員在實機驗收。CI 的建置測試不涵蓋這些項目。

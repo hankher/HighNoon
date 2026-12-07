@@ -2,6 +2,10 @@
 
 原創西部決鬥遊戲的獨立版本。基準為 `46e7da2`（`v0.29-checkpoint`）與交付時原始專案工作目錄中的最新版修改。收錄九場即時 3D 決鬥、四個獎勵關、五次平手的俄羅斯輪盤，以及第九關後的「最後一發」。即時角色使用同一套進階人物物理。
 
+## macOS 建置與啟動
+
+Apple Silicon 與 Intel Mac 請依 [MAC_SETUP.md](MAC_SETUP.md) 在 VS Code clone 私人分支，再執行 `bash setup-mac.sh` 與 `./run-mac.sh`。Mac 使用 Homebrew 原生套件，Windows 繼續使用下方的 UCRT64 流程。
+
 ## 私人協作與 Windows 建置
 
 本分支供課程組員在私人 GitHub 儲存庫共同開發。接受邀請後，用 Git Bash clone `experiment/five-draw-roulette`，即可取得原版模型、背景、動畫和音效。 [從零安裝與下載步驟](docs/COLLABORATOR_SETUP.md)

@@ -795,8 +795,12 @@ struct RealtimeDuel::Impl {
 RealtimeDuel::RealtimeDuel(RuntimeAssets& assets) {
     const double started=al_get_time();
     glewExperimental=GL_TRUE;
-    if (glewInit()!=GLEW_OK || !GLEW_VERSION_3_3) {
-        assets.log()<<"Realtime initialization failed: OpenGL 3.3 is required\n";
+    const auto glewStatus=glewInit();
+    if (glewStatus!=GLEW_OK || !GLEW_VERSION_3_3) {
+        const auto* version=glGetString(GL_VERSION);
+        assets.log()<<"Realtime initialization failed: OpenGL 3.3 is required"
+                    <<"; OpenGL="<<(version ? reinterpret_cast<const char*>(version) : "unavailable")
+                    <<"; GLEW="<<glewGetErrorString(glewStatus)<<'\n';
         return;
     }
     while (glGetError()!=GL_NO_ERROR) {}

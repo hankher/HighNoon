@@ -461,7 +461,12 @@ int Game::run() {
 
     al_set_new_display_option(ALLEGRO_SAMPLE_BUFFERS, 1, ALLEGRO_SUGGEST);
     al_set_new_display_option(ALLEGRO_SAMPLES, 4, ALLEGRO_SUGGEST);
-    al_set_new_display_flags(ALLEGRO_OPENGL | ALLEGRO_PROGRAMMABLE_PIPELINE);
+    int displayFlags=ALLEGRO_OPENGL | ALLEGRO_PROGRAMMABLE_PIPELINE;
+#ifdef __APPLE__
+    // Allegro's Cocoa backend uses this flag to request a modern OpenGL core context.
+    displayFlags|=ALLEGRO_OPENGL_3_0;
+#endif
+    al_set_new_display_flags(displayFlags);
     al_set_new_display_option(ALLEGRO_DEPTH_SIZE,24,ALLEGRO_REQUIRE);
     display.reset(al_create_display(1600, 900));
     timer.reset(al_create_timer(step));
