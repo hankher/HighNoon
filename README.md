@@ -1,15 +1,17 @@
 # High Noon
 
-原創西部決鬥遊戲的獨立版本。基準為 `46e7da2`（`v0.29-checkpoint`）與交付時原始專案工作目錄中的最新版修改。收錄九場即時 3D 決鬥、四個獎勵關及俄羅斯輪盤終局。即時角色使用同一套進階人物物理，輪盤沿用現有 2D 動畫。
+原創西部決鬥遊戲的獨立版本。基準為 `46e7da2`（`v0.29-checkpoint`）與交付時原始專案工作目錄中的最新版修改。收錄九場即時 3D 決鬥、四個獎勵關、五次平手的俄羅斯輪盤，以及第九關後的「最後一發」。即時角色使用同一套進階人物物理。
 
-## Windows 建置
+## 私人協作與 Windows 建置
+
+本分支供課程組員在私人 GitHub 儲存庫共同開發。接受邀請後，用 Git Bash clone `experiment/five-draw-roulette`，即可取得原版模型、背景、動畫和音效。 [從零安裝與下載步驟](docs/COLLABORATOR_SETUP.md)
 
 安裝 MSYS2，從開始功能表開啟 **MSYS2 UCRT64**，並依官方步驟更新套件。完整遊戲需要 Windows x64 與支援 OpenGL 3.3 的顯示驅動。[MSYS2 安裝](https://www.msys2.org/) · [更新步驟](https://www.msys2.org/docs/updating/)
 
-下面的編譯與測試指令已在乾淨的公開候選副本通過。請將 `/c/HighNoon_Clean` 換成實際專案位置。
+請將 `/c/HighNoon_Clean` 換成實際專案位置。
 
 ~~~sh
-pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-allegro
+pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-allegro mingw-w64-ucrt-x86_64-assimp
 cd /c/HighNoon_Clean
 make clean
 make release
@@ -20,13 +22,10 @@ make test
 
 ## 完整遊戲執行
 
-完整執行需要相容的六個根目錄 DLL 與完整 `assets/`。公開候選範圍暫緩散布 `libassimp-6.dll` 和 35 個素材。已取得授權並持有相容 DLL 與原始素材的開發者，可按待確認清單所列的相對路徑備妥，在 UCRT64 執行：
-
-~~~sh
-make run
+遊戲素材隨分支一併取得。根目錄保留五個隨附 DLL，Assimp 由 MSYS2 UCRT64 套件安裝。請在 UCRT64 終端機啟動遊戲。n
 ~~~
 
-也可在同一個 UCRT64 終端機執行 `./HighNoon.exe`。從檔案總管啟動時，Windows 的 PATH 也需包含 UCRT64 的 `bin`，讓執行檔找到 Allegro 與 C++ 執行階段。[公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+也可在同一個 UCRT64 終端機執行 `./HighNoon.exe`。從檔案總管啟動時，Windows 的 PATH 也需包含 UCRT64 的 `bin`，讓執行檔找到 Assimp、Allegro 與 C++ 執行階段。[公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
 
 ## 操作和設定
 
@@ -42,14 +41,14 @@ make run
 - 轉盤只旋轉一次。玩家從第一個彈格開始，用「扣下扳機」或 Enter 確認。每人都向自己開槍，抽中空格就換另一人接著進行。對手回合自動進行，一方倒下才結算。
 - 對手倒下時玩家加 500 分，依原路線進入下一關或獎勵關。第九關的延長賽獲勝後進入「最後一發」。玩家倒下時分數歸零，從第一關重來。
 - 轉盤停下後進入上下黑邊的剪影畫面，玩家固定在左、對手在右。按鈕、空擊、換人與倒地都在同一個畫面進行。每次換人都會加強心跳，結算前短暫壓低背景聲。
-- 第九關獲勝後進入「最後一發」。用滑鼠瞄準驛站的鎮鐘，點一下開槍。打中加 500 分，打偏也能通關。接著主角收槍、上馬，沿著山路離開驛站，最後顯示總分。
+- 第九關獲勝後進入「最後一發」。用滑鼠瞄準驛站的鎮鐘，點一下開槍。子彈碰到鐘身加 500 分，打偏也能通關。接著主角收槍、上馬，沿著山路離開驛站，最後顯示總分。
 - 在 MSYS2 UCRT64 執行 `HIGHNOON_PREVIEW_TRAIL_FINALE=1 make run` 可直接試玩結尾。預覽使用獨立的測試分數紀錄。
 
 ## 檔案用途
 
 | 路徑 | 用途 |
 | --- | --- |
-| `HighNoon.exe`、根目錄六個 DLL、`assets/` | 執行所需。另需 UCRT64 的 Allegro 與其執行階段 |
+| `HighNoon.exe`、五個隨附 DLL、`assets/`、MSYS2 Assimp | 執行所需。另需 UCRT64 的 Allegro 與其執行階段 |
 | `src/`、`include/`、`Makefile`、`third_party/include/`、`third_party/lib/` | 重新編譯所需 |
 | `tests/` | 兩組可由 `make test` 執行的回歸測試 |
 | `third_party/licenses/`、`third_party/notices/` | 函式庫授權與素材來源 |
@@ -60,11 +59,12 @@ make run
 - [程式導讀](docs/CODE_GUIDE.md)
 - [第三方依賴與課程規範](DEPENDENCIES.md)
 - [素材來源與授權記錄](third_party/notices/PROJECT_ASSETS.md)
+- [3D 模型逐檔署名](assets/models/CREDITS.md)
 - [編譯與執行驗證](docs/VERIFICATION.md)
 
 ## 提交前
 
-完整開發副本含仍待確認公開權利的檔案。對外提交請依清單逐檔核對。缺少必要模型、背景或 DLL 的公開快照不具備本頁所述的完整執行條件。
+這條分支已包含完整課程協作素材。13 個素材的公開散布權利仍待確認。日後公開儲存庫、轉移分支歷史或發布成品前，請先核對授權清單。
 
-- [公開散布待確認清單與建議提交範圍](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+- [公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
 - [第三方套件版本及授權追溯](third_party/notices/VENDORED_LIBRARIES.md)

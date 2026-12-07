@@ -1,12 +1,13 @@
 # High Noon Clean GitHub 上傳稽核
 
-查核日期為 2026-12-06。對象為目前的 Windows x64／MSYS2 UCRT64 版本。
+查核日期為 2026-12-07。對象為 `experiment/five-draw-roulette` 的 `705da54` 及本次授權整理。
 
 ## 結論
 
-公開候選暫存區已排除 35 個待確認素材和 `libassimp-6.dll`；36 個原檔全部保留在本機，並受逐檔忽略規則保護。五個必要匯入庫、五個公開候選 DLL 和隨附第三方標頭均在暫存區。
+私人課程協作分支包含先前核對的 23 個遊戲素材與本次納入的 13 個原檔。後者的公開散布仍待確認。Assimp 使用 MSYS2 官方套件，五個建置匯入庫、五個隨附 DLL 及第三方標頭均保留。 [模型逐檔署名](assets/models/CREDITS.md) · [公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
 
-公開候選副本可重新編譯並通過兩組測試。完整本機副本另通過遊戲啟動、九場決鬥、背景及音效載入驗證。要公開完整遊戲，仍需處理素材權利與 Assimp 附帶通知，並由專案作者確認自有原始碼的發布範圍。[驗證紀錄](docs/VERIFICATION.md#公開候選與完整副本驗證) · [待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+私人 clone 含所有遊戲素材。組員可直接安裝依賴、編譯及啟動。 [協作者指南](docs/COLLABORATOR_SETUP.md) · [驗證紀錄](docs/VERIFICATION.md)
+
 
 ## 1. 實際參與建置的函式庫
 
@@ -33,7 +34,7 @@
 | `libBulletDynamics.dll` | 遊戲直接匯入 | **建議提交**。同上。[MSYS2 Bullet 套件](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-bullet) |
 | `libLinearMath.dll` | 遊戲及 Bullet DLL 匯入 | **建議提交**。同上。[Bullet 3.25 授權](https://github.com/bulletphysics/bullet3/blob/3.25/LICENSE.txt) |
 | `libminizip-1.dll` | Assimp 載入，另需 `libbz2-1.dll`、`libz-1.dll` | **建議提交**。比對為 MSYS2 minizip 1.4-2。zlib 條款容許原樣的二進位散布。已附 MiniZip 的原始作者與 Zip64 通知。[通知](third_party/licenses/minizip/MINIZIP-NOTICES.txt)若散布 MiniZip 原始碼，須保留檔內原始通知。[MSYS2 minizip](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-minizip) · [MiniZip 1.4 原始聲明](https://raw.githubusercontent.com/madler/zlib/v1.4/contrib/minizip/zip.h) |
-| `libassimp-6.dll` | 遊戲直接匯入，亦載入 minizip 和 zlib | **需要進一步確認授權**。Assimp 6.0.6-1 的 BSD-3-Clause 允許二進位散布並要求附通知。已補有成品證據的 OpenDDLParser、RapidJSON、Open3DGC 等元件通知；條件元件仍待核對。[成品查核](third_party/notices/ASSIMP_BUNDLED_COMPONENTS.md)其獨立匯入庫仍是應提交的建置用檔案。[Assimp 授權](https://github.com/assimp/assimp/blob/v6.0.6/LICENSE) · [MSYS2 套件與來源包](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-assimp) · [建置腳本](https://raw.githubusercontent.com/msys2/MINGW-packages/master/mingw-w64-assimp/PKGBUILD) · [上游編譯清單](https://raw.githubusercontent.com/assimp/assimp/v6.0.6/code/CMakeLists.txt) |
+| `libassimp-6.dll` | 遊戲直接匯入，亦載入 minizip 和 zlib | **需要進一步確認授權**。Assimp 6.0.6-1 的 BSD-3-Clause 允許二進位散布並要求附通知。已補有成品證據的 OpenDDLParser、RapidJSON、Open3DGC 等元件通知，另補上游貢獻者與 Miniz 版權。條件元件仍待核對。協作者可由 MSYS2 安裝官方套件。[成品查核](third_party/notices/ASSIMP_BUNDLED_COMPONENTS.md)其獨立匯入庫仍是應提交的建置用檔案。[Assimp 授權](https://github.com/assimp/assimp/blob/v6.0.6/LICENSE) · [MSYS2 套件與來源包](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-assimp) · [建置腳本](https://raw.githubusercontent.com/msys2/MINGW-packages/master/mingw-w64-assimp/PKGBUILD) · [上游編譯清單](https://raw.githubusercontent.com/assimp/assimp/v6.0.6/code/CMakeLists.txt) |
 
 六個根目錄 DLL 缺少任一個且未在 DLL 搜尋路徑提供相容版本時，Windows 無法完整載入遊戲。現有部署另需要 UCRT64 的 34 個 PE 相依項目與 Windows 系統元件，清單如下。Windows OpenGL DLL、UCRT API sets 和顯示驅動由作業系統提供。此清單是靜態匯入結果，顯示或音訊驅動仍可在執行時載入其他系統元件。[Windows DLL 搜尋順序](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order)
 
@@ -48,18 +49,18 @@
 
 ## 3. README 重現、忽略規則與暫存區
 
-驗證使用 Windows x64、MSYS2 UCRT64 的 Make 4.4.1-3、GCC 16.2.0-7、Allegro 5.2.11.3-1。兩個驗證副本都從無 EXE、建置檔、快取、分數或日誌的專案開始。公開候選範圍通過 `make clean`、`make release` 和 `make test`，完整本機版另通過 `make run`。本次使用既有 UCRT64 安裝。
+Windows x64、MSYS2 UCRT64 使用 Make 4.4.1-3、GCC 16.2.0-7、Allegro 5.2.11.3-1 和 Assimp 6.0.6-1。歷史建置與本次重測紀錄分列。 [驗證紀錄](docs/VERIFICATION.md)
 
 現行 `.gitignore` 已對五個必要匯入庫逐檔放行。`build/`、EXE、編譯產物、日誌、分數、遙測、暫存檔、常見敏感環境設定及私鑰檔名均有忽略規則。Git 本機的 `.git/` 不計入上傳範圍。
 
-逐檔清單比對實際暫存區。暫存文字檔另檢查常見私鑰、權杖及帳號路徑格式；這次只做靜態格式檢查。
+逐檔清單取自本輪 Git 候選範圍。可用 `git diff --cached --name-status` 檢查本次差異。
 
 ## 4. 素材與大型檔案
 
-- 本次專案最大檔案是主角 `player.glb`（16.74 MiB），其次是 `libassimp-6.dll`（9.19 MiB）。兩者都是完整遊戲的必要檔案。大型項目中沒有歷史備份、Blender 專案或舊 QA ZIP；目前無檔案觸發 GitHub 的 50 MiB 警告與 100 MiB 阻擋，亦低於瀏覽器單檔 25 MiB 上限。現有可重新生成的大檔主要是遊戲 EXE 與 `build/`。[GitHub 檔案大小限制](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
-- `wind.ogg` 有 CC0 來源。`body_land.wav`、`fabric.wav`、`impact.wav` 有 CC BY 3.0 出處，應連同現有作者、改作與授權連結發布。`victory.wav` 與 `defeat.wav` 有專案生成記錄。`gunshot.wav`、`ready.wav` 與 `heartbeat.wav` 只有既有錄音說明，需核對來源和公開權利。遊戲具有合成備援，改用備援會改變現有聲音。[專案音訊記錄](assets/audio/SOURCES.md) · [Super Foley Pack](https://opengameart.org/content/super-foley-pack) · [Wind Whoosh Loop](https://opengameart.org/content/wind-whoosh-loop)
-- 各敵人、助手、槍、槍套及主角 GLB，以及輪盤 PNG 含既有美術。MPFB 核心資產與已記錄的 CMU 動作來源已有授權線索。需確認合成後每個檔案中的衣物、配件、材質等是否可公開。`town.png` 和 `western_props.png` 也缺逐檔權利資料。輪盤 `sheriff.anim` 為播放設定，應與經授權的貼圖一併部署。[素材來源紀錄](third_party/notices/PROJECT_ASSETS.md)
-- 第 2 至第 9 關背景已有 ImageGen 製作記錄。確認適用帳戶條款、所用輸入及課程允許公開後才納入公開版。Noto Sans TC 字型子集內有原始版權與 OFL 資訊，檢查的家族和 PostScript 名稱未使用保留名 `Source`。字型與 `NotoSansTC-OFL.txt` 一併發布，維持 OFL。[背景紀錄](assets/arenas/SOURCES.md) · [OpenAI 使用條款](https://openai.com/policies/row-terms-of-use/) · [Noto Sans TC OFL](https://raw.githubusercontent.com/google/fonts/main/ofl/notosanstc/OFL.txt)
+- 本機最大模型 `player.glb` 為 16.74 MiB，原裝 Assimp DLL 為 9.19 MiB。私人協作分支各檔大小均低於 50 MiB 警告門檻與 100 MiB 阻擋門檻，這一版採一般 Git，無需 Git LFS。 [GitHub 檔案大小限制](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+- 原始 vinish.dev 角色授權為 CC BY 4.0。九個對手與兩個助手經逐檔比對、保留署名及修改紀錄後納入。獨立槍與槍套為 High Noon 程式生成。主角另含舊 `model.glb` 的服裝與貼圖，該部分仍需核對原作者及授權。 [逐檔署名](assets/models/CREDITS.md)
+- 第二至第九關背景及 `western_props.png` 有專案 ImageGen 製作紀錄，已納入。首關背景及八張輪盤圖像的原始權利仍待核對。字型保留原始 Noto Sans TC OFL。 [背景和圖集來源](assets/arenas/SOURCES.md) · [字型授權](third_party/licenses/NotoSansTC-OFL.txt)
+- SFXMint 空擊原檔與官方 CC0 中繼資料的 SHA-256 一致。環境音與擬音維持原有聲明。舊錄音 `gunshot.wav`、`ready.wav` 和 `heartbeat.wav` 仍待確認。 [音訊來源](assets/audio/SOURCES.md)
 - 專案根目錄未見專案自身的 `LICENSE`。有權發布的團隊可決定自有程式碼的授權範圍，第三方元件與素材仍適用各自條款。課程允許使用哪些函式庫及 AI 產物是另一項確認。[GitHub 儲存庫授權說明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
 
 ## 5. 最終目錄與逐檔清單
@@ -75,30 +76,70 @@ HighNoon_Clean/
 ├── docs/                         程式導讀與驗證紀錄
 ├── .gitignore、Makefile、README.md、DEPENDENCIES.md
 ├── GITHUB_UPLOAD_AUDIT.md
-├── 根目錄 DLL                     五個公開候選，Assimp 暫緩
+├── 根目錄 DLL                     五個隨附 DLL，Assimp 由 MSYS2 安裝
 └── 本機 EXE、build/、日誌、分數   Git Ignore
 ~~~
 
-建議提交 **861** 個，待確認授權 **36** 個，其他 Git Ignore **39** 個。
+私人協作索引共 **905** 個檔案。最大單檔為 `assets/models/realtime/cast/player.glb`（16.74 MiB）。公開散布待確認的 13 個已暫存素材集中列於下方，Assimp DLL 維持由 MSYS2 安裝。另有 **44** 個已忽略的本機產物（查核當下）。
 
 <details>
-<summary>建議提交 · 861 個檔案</summary>
+<summary>私人協作完整檔案 · 905 個檔案</summary>
 
 - `.gitignore`
+- `assets/animation/finale/draw.png`
+- `assets/animation/finale/hat.png`
+- `assets/animation/finale/holster.png`
+- `assets/animation/finale/idle.png`
+- `assets/animation/finale/pouch.png`
+- `assets/animation/finale/ready.png`
 - `assets/animation/finale/sheriff.anim`
+- `assets/animation/finale/victory.png`
+- `assets/animation/finale/weapon.png`
+- `assets/arenas/round-2.jpg`
+- `assets/arenas/round-3.jpg`
+- `assets/arenas/round-4.jpg`
+- `assets/arenas/round-5.jpg`
+- `assets/arenas/round-6.jpg`
+- `assets/arenas/round-7.jpg`
+- `assets/arenas/round-8.jpg`
+- `assets/arenas/round-9.jpg`
 - `assets/arenas/SOURCES.md`
 - `assets/audio/body_land.wav`
 - `assets/audio/defeat.wav`
 - `assets/audio/fabric.wav`
+- `assets/audio/gunshot.wav`
+- `assets/audio/heartbeat.wav`
 - `assets/audio/impact.wav`
+- `assets/audio/ready.wav`
+- `assets/audio/sfxmint-gun-dry-fire-04.wav`
 - `assets/audio/SOURCES.md`
 - `assets/audio/victory.wav`
 - `assets/audio/wind.ogg`
 - `assets/dynamic-physics.cfg`
 - `assets/fonts/NotoSansTC-UI.ttf`
 - `assets/gamefeel.cfg`
+- `assets/models/CREDITS.md`
+- `assets/models/realtime/cast/assistant-apple.glb`
+- `assets/models/realtime/cast/assistant-balance.glb`
+- `assets/models/realtime/cast/enemy1.glb`
+- `assets/models/realtime/cast/enemy2.glb`
+- `assets/models/realtime/cast/enemy3.glb`
+- `assets/models/realtime/cast/enemy4.glb`
+- `assets/models/realtime/cast/enemy5.glb`
+- `assets/models/realtime/cast/enemy6.glb`
+- `assets/models/realtime/cast/enemy7.glb`
+- `assets/models/realtime/cast/enemy8.glb`
+- `assets/models/realtime/cast/enemy9.glb`
+- `assets/models/realtime/cast/holster.glb`
+- `assets/models/realtime/cast/player.glb`
+- `assets/models/realtime/revolver.glb`
+- `assets/town.png`
+- `assets/western_props.png`
 - `DEPENDENCIES.md`
 - `docs/CODE_GUIDE.md`
+- `docs/COLLABORATOR_SETUP.md`
+- `docs/LOCAL_ASSETS.sha256`
+- `docs/TAIWAN_UI_COPY.md`
 - `docs/VERIFICATION.md`
 - `GITHUB_UPLOAD_AUDIT.md`
 - `glew32.dll`
@@ -137,6 +178,7 @@ HighNoon_Clean/
 - `include/RealtimeDuel.h`
 - `include/RuntimeAssets.h`
 - `include/ScoreRecord.h`
+- `include/TrailFinale.h`
 - `include/WeaponProfile.h`
 - `include/WesternProps.h`
 - `libBulletCollision.dll`
@@ -163,6 +205,7 @@ HighNoon_Clean/
 - `src/RealtimeDuel.cpp`
 - `src/RuntimeAssets.cpp`
 - `src/ScoreRecord.cpp`
+- `src/TrailFinaleVisuals.cpp`
 - `tests/test.cpp`
 - `tests/test_physical_animation.cpp`
 - `third_party/include/assimp/aabb.h`
@@ -931,7 +974,9 @@ HighNoon_Clean/
 - `third_party/lib/libLinearMath.dll.a`
 - `third_party/licenses/allegro/LICENSE.txt`
 - `third_party/licenses/assimp/CONTRIB-NOTICES.txt`
+- `third_party/licenses/assimp/CREDITS`
 - `third_party/licenses/assimp/LICENSE`
+- `third_party/licenses/assimp/MINIZ-NOTICES.txt`
 - `third_party/licenses/Bullet-LICENSE.txt`
 - `third_party/licenses/glew/LICENSE`
 - `third_party/licenses/glm/copying.txt`
@@ -949,7 +994,7 @@ HighNoon_Clean/
 </details>
 
 <details>
-<summary>待確認授權，保留本機 · 36 個檔案</summary>
+<summary>公開散布待確認，已納入私人分支 · 13 個檔案</summary>
 
 - `assets/animation/finale/draw.png`
 - `assets/animation/finale/hat.png`
@@ -959,39 +1004,23 @@ HighNoon_Clean/
 - `assets/animation/finale/ready.png`
 - `assets/animation/finale/victory.png`
 - `assets/animation/finale/weapon.png`
-- `assets/arenas/round-2.jpg`
-- `assets/arenas/round-3.jpg`
-- `assets/arenas/round-4.jpg`
-- `assets/arenas/round-5.jpg`
-- `assets/arenas/round-6.jpg`
-- `assets/arenas/round-7.jpg`
-- `assets/arenas/round-8.jpg`
-- `assets/arenas/round-9.jpg`
 - `assets/audio/gunshot.wav`
 - `assets/audio/heartbeat.wav`
 - `assets/audio/ready.wav`
-- `assets/models/realtime/cast/assistant-apple.glb`
-- `assets/models/realtime/cast/assistant-balance.glb`
-- `assets/models/realtime/cast/enemy1.glb`
-- `assets/models/realtime/cast/enemy2.glb`
-- `assets/models/realtime/cast/enemy3.glb`
-- `assets/models/realtime/cast/enemy4.glb`
-- `assets/models/realtime/cast/enemy5.glb`
-- `assets/models/realtime/cast/enemy6.glb`
-- `assets/models/realtime/cast/enemy7.glb`
-- `assets/models/realtime/cast/enemy8.glb`
-- `assets/models/realtime/cast/enemy9.glb`
-- `assets/models/realtime/cast/holster.glb`
 - `assets/models/realtime/cast/player.glb`
-- `assets/models/realtime/revolver.glb`
 - `assets/town.png`
-- `assets/western_props.png`
+
+</details>
+
+<details>
+<summary>由 MSYS2 安裝，維持忽略 · 1 個檔案</summary>
+
 - `libassimp-6.dll`
 
 </details>
 
 <details>
-<summary>Git Ignore，其他本機檔案 · 39 個檔案</summary>
+<summary>其他 Git Ignore 本機產物 · 44 個檔案</summary>
 
 - `asset_log.txt`
 - `build/AudioManager.d`
@@ -1008,6 +1037,7 @@ HighNoon_Clean/
 - `build/data/ImageCenter.o`
 - `build/Duel.d`
 - `build/Duel.o`
+- `build/game-tests.exe`
 - `build/Game.d`
 - `build/Game.o`
 - `build/GameDiagnostics.d`
@@ -1022,6 +1052,7 @@ HighNoon_Clean/
 - `build/main.o`
 - `build/OpponentAI.d`
 - `build/OpponentAI.o`
+- `build/physics-tests.exe`
 - `build/physics/PhysicalAnimation.d`
 - `build/physics/PhysicalAnimation.o`
 - `build/RealtimeDuel.d`
@@ -1030,7 +1061,10 @@ HighNoon_Clean/
 - `build/RuntimeAssets.o`
 - `build/ScoreRecord.d`
 - `build/ScoreRecord.o`
+- `build/TrailFinaleVisuals.d`
+- `build/TrailFinaleVisuals.o`
 - `HighNoon.exe`
 - `highscore.txt`
+- `qa-highscore.txt`
 
 </details>

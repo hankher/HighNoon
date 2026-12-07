@@ -49,43 +49,5 @@ __pycache__/
 *.stackdump
 Desktop.ini
 
-# Public release holds. Local copies stay usable; see the notices checklist.
-/assets/animation/finale/draw.png
-/assets/animation/finale/hat.png
-/assets/animation/finale/holster.png
-/assets/animation/finale/idle.png
-/assets/animation/finale/pouch.png
-/assets/animation/finale/ready.png
-/assets/animation/finale/victory.png
-/assets/animation/finale/weapon.png
-/assets/arenas/round-2.jpg
-/assets/arenas/round-3.jpg
-/assets/arenas/round-4.jpg
-/assets/arenas/round-5.jpg
-/assets/arenas/round-6.jpg
-/assets/arenas/round-7.jpg
-/assets/arenas/round-8.jpg
-/assets/arenas/round-9.jpg
-/assets/audio/gunshot.wav
-/assets/audio/heartbeat.wav
-/assets/audio/ready.wav
-/assets/models/realtime/cast/assistant-apple.glb
-/assets/models/realtime/cast/assistant-balance.glb
-/assets/models/realtime/cast/enemy1.glb
-/assets/models/realtime/cast/enemy2.glb
-/assets/models/realtime/cast/enemy3.glb
-/assets/models/realtime/cast/enemy4.glb
-/assets/models/realtime/cast/enemy5.glb
-/assets/models/realtime/cast/enemy6.glb
-/assets/models/realtime/cast/enemy7.glb
-/assets/models/realtime/cast/enemy8.glb
-/assets/models/realtime/cast/enemy9.glb
-/assets/models/realtime/cast/holster.glb
-/assets/models/realtime/cast/player.glb
-/assets/models/realtime/revolver.glb
-/assets/town.png
-/assets/western_props.png
+# Assimp runtime is installed via the official MSYS2 UCRT64 package.
 /libassimp-6.dll
-
-# Local dry-fire recording with redistribution terms pending
-/assets/audio/sfxmint-gun-dry-fire-04.wav

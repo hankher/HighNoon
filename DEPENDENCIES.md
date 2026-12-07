@@ -21,4 +21,4 @@ Allegro 的 UCRT64 套件再依賴 PNG、WebP／SharpYUV、FreeType、Brotli、H
 各套件的版本及封存 SHA-256 見 [隨附函式庫來源與授權](third_party/notices/VENDORED_LIBRARIES.md)。公開散布 Assimp DLL 前須完成 [內嵌元件查核](third_party/notices/ASSIMP_BUNDLED_COMPONENTS.md)。
 
 
-公開候選根目錄保留 GLEW、Bullet 的三個動態庫及 MiniZip。`libassimp-6.dll` 暫留本機，獨立的 `libassimp.dll.a` 匯入庫仍保留在公開候選範圍，供重新建置。公開候選副本已完成建置和測試，完整執行另需相容 DLL 和原始素材。[公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+Git 保留 GLEW、Bullet 的三個動態庫、MiniZip，以及五個建置用匯入庫。Assimp 執行 DLL 由 `pacman -S --needed mingw-w64-ucrt-x86_64-assimp` 取得。從 UCRT64 開啟遊戲時由套件路徑載入。私人協作分支包含完整原版素材，公開散布狀態另記於待確認清單。 [協作者安裝](docs/COLLABORATOR_SETUP.md) · [公開散布待確認清單](third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
