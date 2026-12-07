@@ -15,6 +15,8 @@ CPPFLAGS += $(shell $(PKG_CONFIG) --cflags $(MAC_PACKAGES)) \
 LDLIBS += $(shell $(PKG_CONFIG) --libs $(MAC_PACKAGES)) -framework OpenGL
 PHYSICS_LIBS = $(shell $(PKG_CONFIG) --libs bullet)
 BUILD_DIR := build/macos-$(shell uname -m)
+MAC_OBJECT := $(BUILD_DIR)/WindowMetricsMac.o
+LDLIBS += -framework Cocoa
 GAME := HighNoon
 PLATFORM_DEPS := check-mac-deps
 
@@ -38,7 +40,7 @@ endif
 
 CORE := Duel.cpp OpponentAI.cpp Bonus.cpp CharacterAnimation.cpp CombatParticles.cpp ScoreRecord.cpp
 SOURCES := $(addprefix src/,$(CORE)) $(filter-out $(addprefix src/,$(CORE)),$(wildcard src/*.cpp src/*/*.cpp))
-OBJECTS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
+OBJECTS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(SOURCES)) $(MAC_OBJECT)
 CORE_OBJECTS := $(addprefix $(BUILD_DIR)/,$(CORE:.cpp=.o))
 GAME_TEST := $(BUILD_DIR)/game-tests$(EXE_SUFFIX)
 PHYSICS_TEST := $(BUILD_DIR)/physics-tests$(EXE_SUFFIX)
@@ -55,6 +57,10 @@ $(GAME): $(OBJECTS) Makefile | $(PLATFORM_DEPS)
 $(BUILD_DIR)/%.o: src/%.cpp Makefile | $(PLATFORM_DEPS)
 	@mkdir -p "$(@D)"
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c "$<" -o "$@"
+
+$(BUILD_DIR)/%.o: src/%.mm Makefile | $(PLATFORM_DEPS)
+	@mkdir -p "$(@D)"
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -fblocks -MMD -MP -c "$<" -o "$@"
 
 $(GAME_TEST): tests/test.cpp $(CORE_OBJECTS) Makefile $(wildcard include/*.h) | $(PLATFORM_DEPS)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test.cpp $(CORE_OBJECTS) -o "$@"

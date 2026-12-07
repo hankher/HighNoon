@@ -32,7 +32,7 @@ class GameRenderer {
     void drawDuelStatus(const Duel& duel, ALLEGRO_COLOR cream);
 
     void drawDeathResult(const char* result,const char* action,int best);
-    void drawTieBreakScene(const FinalWheel& wheel,int score,int best,int round);
+    void drawTieBreakScene(const FinalWheel& wheel,int score,int best,int round,bool showUI);
     void drawContinueButton(Vec mouse, ALLEGRO_COLOR cream);
 
     void drawDuelScore(const Duel& duel, ALLEGRO_COLOR cream);
@@ -47,7 +47,7 @@ public:
     void reloadPhysicsSettings();
     void configure(Duel& duel);
     void configure(Bonus& bonus);
-    void drawTransition(int round);
+    void drawTransition(int round,bool showUI);
     void rememberScore(ScoreRecord& history,int score);
     void configureFinal(Character& actor);
     void animateFinal(Character& actor,const FinalWheel& wheel,float dt,unsigned generation);
@@ -55,15 +55,15 @@ public:
     void animate(Duel& duel,float dt);
     void animate(Bonus& bonus,float dt,Vec mouse);
     void refreshBonusAim(Bonus& bonus,Vec mouse);
-    void drawBonus(const Bonus& b,Vec mouse);
+    void drawBonus(const Bonus& b,Vec mouse,bool showUI);
 
     explicit GameRenderer(RuntimeAssets& assets);
     ~GameRenderer();
     bool ready();
-    void drawTrailFinale(const TrailFinale& finale,Vec mouse,int best);
-    void drawFinalIntro(Vec mouse,bool tieBreak,int round);
+    void drawTrailFinale(const TrailFinale& finale,Vec mouse,int best,bool showUI);
+    void drawFinalIntro(Vec mouse,bool tieBreak,int round,bool showUI);
 
-    void drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor,int round);
+    void drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor,int round,bool showUI);
 
-    void draw(const Duel& d,bool menu,bool muted,int best);
+    void draw(const Duel& d,bool menu,bool muted,int best,bool showUI);
 };

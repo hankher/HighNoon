@@ -55,3 +55,27 @@ HIGHNOON_PREVIEW_TRAIL_FINALE=1 ./run-mac.sh
 - 有問題時，查看專案根目錄的 `asset_log.txt`。若卡在 OpenGL 初始化，請保留 OpenGL／GLEW 版本訊息。也可執行 `uname -m` 與 `file ./HighNoon` 核對原生架構。
 - 本次已在 Windows 乾淨副本完成 clean、release、test、run 與九場決鬥載入測試。另以暫存副本要求 OpenGL 3.3 Core Profile，確認同一套 GLSL 能初始化、載入角色並顯示首幀。
 - GitHub Actions 在 arm64 與 x86_64 分別建置、執行核心與物理測試，核對 Mach-O 架構及素材校驗碼，並使用 Assimp 命令列匯入現有 GLB。Mac 實機的 Cocoa 視窗、OpenGL 著色器與 GPU 畫面、音訊輸出、滑鼠與鍵盤手感、全關卡遊玩仍需組員在實機驗收。CI 的建置測試不涵蓋這些項目。
+
+## 視窗與渲染診斷
+
+預設視窗採可用螢幕約 90% 內能容納的 16:9 最大矩形。可拖曳視窗邊緣調整尺寸，按 `F11` 切換全螢幕。若功能鍵由 macOS 攔截，請按 `Fn + F11`。不同長寬比的視窗會保留黑邊。滑鼠、瞄準、準備區與按鈕共用同一套 1280×720 座標，黑邊不接受點擊。
+
+若要回報畫面問題，在專案根目錄執行：
+
+~~~bash
+HIGHNOON_RENDER_DIAGNOSTICS=1 ./run-mac.sh
+~~~
+
+請附上 `asset_log.txt` 中的 `Render GL`、`Render window` 和 `GL error`，以及對應截圖。記錄包含 OpenGL 版本、GPU、Profile、視窗及 framebuffer 尺寸、viewport、Retina backing scale、取樣數與錯誤總數。
+
+本次以 Windows 強制 OpenGL 3.3 Core Profile 重現舊版圖形消失。新版 Core Profile 將 UI 圖形頂點寫入 VBO、繫結 VAO，再交由 Allegro 繪製。保留原有字型、材質、動畫、3D 模型與效果。Mac 的 Core Profile、Retina、外接螢幕與原生全螢幕仍須用 MacBook 確認。
+
+實機建議依序看主選單按鈕、決鬥的彈巢與血量、暫停、勝負結算及獎勵關，再拖曳成寬視窗與高視窗，切換全螢幕並瞄準。也可使用上方兩個預覽指令分別檢查輪盤與結尾。
+
+視窗的自動測試會切換寬、高兩種視窗，測試黑邊與按鈕輸入、決鬥準備區，並進出全螢幕。測試完成後會自動關閉。
+
+~~~bash
+HIGHNOON_RENDER_DIAGNOSTICS=1 HIGHNOON_QA_WINDOW_CHECK=1 ./run-mac.sh
+~~~
+
+Windows 已在一般 Context 與強制 Core Profile 通過九場對手載入與射擊。Core Profile 另通過暫停、四個獎勵關、決鬥結算、輪盤與故事結尾。視窗測試從 1100×540 換到 950×730，切到 1920×1080 全螢幕後恢復原尺寸，驗證黑邊拒絕點擊且準備區正常。上述執行的 GL 錯誤為 0。測試未涵蓋 MacBook 實機顯示。

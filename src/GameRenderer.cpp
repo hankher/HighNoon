@@ -1,3 +1,5 @@
+#include "RenderPrimitives.h"
+#include "RenderDiagnostics.h"
 #include "GameRenderer.h"
 
 #include "CombatEffects.h"
@@ -43,12 +45,12 @@ void drawRouletteSilhouette(Vec feet,float facing,float lift,float fall,bool fla
                 std::swap(vertices[a+1],vertices[b+1]);
             }
         }
-        al_draw_filled_polygon(vertices,points,color);
+        renderPrimitives::filled_polygon(vertices,points,color);
     };
     const auto edge=[&](Vec a,Vec b,float width,ALLEGRO_COLOR color) {
         a=point(a);
         b=point(b);
-        al_draw_line(a.x,a.y,b.x,b.y,color,width);
+        renderPrimitives::line(a.x,a.y,b.x,b.y,color,width);
     };
     const auto limb=[&](Vec a,Vec b,float upper,float lower,ALLEGRO_COLOR color) {
         const Vec delta=b-a;
@@ -56,7 +58,7 @@ void drawRouletteSilhouette(Vec feet,float facing,float lift,float fall,bool fla
         shape({a+normal*upper,b+normal*lower,b-normal*lower,a-normal*upper},color);
     };
 
-    al_draw_filled_ellipse(origin.x,feet.y-1,39+fall*98,8,combatEffects::tint(8,5,4,.42f));
+    renderPrimitives::filled_ellipse(origin.x,feet.y-1,39+fall*98,8,combatEffects::tint(8,5,4,.42f));
     const Vec rearKnee{-24+16*fall,-46-9*fall}, frontKnee{19+8*fall,-48+4*fall};
     const Vec rearBoot{-30,-12}, frontBoot{31,-13};
     limb({-12,-112},rearKnee,26,18,dark);
@@ -87,11 +89,11 @@ void drawRouletteSilhouette(Vec feet,float facing,float lift,float fall,bool fla
     const Vec hand{24+8*lift+27*fall,-102-77*lift+23*fall};
     limb(shoulder+Vec{7,0},elbow,21,16,leather);
     const auto elbowPoint=point(elbow);
-    al_draw_filled_circle(elbowPoint.x,elbowPoint.y,7.7f,leather);
+    renderPrimitives::filled_circle(elbowPoint.x,elbowPoint.y,7.7f,leather);
     limb(elbow,hand,16,12,leather);
     edge(elbow+Vec{0,-6},hand+Vec{0,-5},1.25f,rim);
     const auto handPoint=point(hand);
-    al_draw_filled_ellipse(handPoint.x,handPoint.y,6,7,coat);
+    renderPrimitives::filled_ellipse(handPoint.x,handPoint.y,6,7,coat);
     if (lift>.1f) limb(hand+Vec{5,-4},hand+Vec{11-30*lift,-17},10,7,dark);
 
     shape({{-7+lean,-179},{11+lean,-179},{13+lean,-192},{0+lean,-200},{-8+lean,-199}},leather);
@@ -106,8 +108,8 @@ void drawRouletteSilhouette(Vec feet,float facing,float lift,float fall,bool fla
     edge({-12+lean,-224},{25+lean,-225},1.45f,rim);
     if (flash) {
         const auto light=point(hand+Vec{-16,-15});
-        al_draw_filled_circle(light.x,light.y,20,rgb(253,180,97));
-        al_draw_filled_circle(light.x,light.y,7,rgb(255,235,187));
+        renderPrimitives::filled_circle(light.x,light.y,20,rgb(253,180,97));
+        renderPrimitives::filled_circle(light.x,light.y,7,rgb(255,235,187));
     }
 }
 
@@ -142,21 +144,21 @@ void GameRenderer::label(float x, float y, const char* text, ALLEGRO_COLOR color
 void GameRenderer::drawDuelCylinder(int ammo, bool hovering, ALLEGRO_COLOR cream) {
     const float targetAngle = (6 - ammo)*PI/3;
     cylinderAngle += (targetAngle - cylinderAngle)*.22f;
-    al_draw_filled_circle(85, 635, 61, rgb(16,16,15));
-    al_draw_filled_circle(85, 635, 58, rgb(35,35,32));
-    al_draw_circle(85, 635, 57, hovering ? rgb(250,205,108) : rgb(155,140,113), 3);
-    al_draw_filled_circle(85, 635, 49, rgb(87,85,78));
+    renderPrimitives::filled_circle(85, 635, 61, rgb(16,16,15));
+    renderPrimitives::filled_circle(85, 635, 58, rgb(35,35,32));
+    renderPrimitives::circle(85, 635, 57, hovering ? rgb(250,205,108) : rgb(155,140,113), 3);
+    renderPrimitives::filled_circle(85, 635, 49, rgb(87,85,78));
     for (int chamber = 0; chamber < 6; ++chamber) {
         const float angle = chamber*PI/3 - PI/2 + cylinderAngle;
         const float x = 85 + 31*std::cos(angle);
         const float y = 635 + 31*std::sin(angle);
-        al_draw_filled_circle(x, y, 12, rgb(25,25,24));
+        renderPrimitives::filled_circle(x, y, 12, rgb(25,25,24));
         if (chamber < ammo) {
-            al_draw_filled_circle(x, y, 10, rgb(200,158,72));
-            al_draw_filled_circle(x, y, 3, rgb(121,97,57));
+            renderPrimitives::filled_circle(x, y, 10, rgb(200,158,72));
+            renderPrimitives::filled_circle(x, y, 3, rgb(121,97,57));
         }
     }
-    al_draw_filled_circle(85, 635, 8, rgb(150,148,139));
+    renderPrimitives::filled_circle(85, 635, 8, rgb(150,148,139));
     char text[64];
     std::snprintf(text, sizeof(text), "剩餘子彈 %d／6", ammo);
     label(155, 610, text, cream, 2, ALLEGRO_ALIGN_LEFT);
@@ -196,9 +198,9 @@ void GameRenderer::drawDuelStatus(const Duel& duel, ALLEGRO_COLOR cream) {
 
 void GameRenderer::drawContinueButton(Vec mouse, ALLEGRO_COLOR cream) {
     const bool hovered = ContinueButton::contains(mouse);
-    al_draw_filled_rounded_rectangle(ContinueButton::left, ContinueButton::top,
+    renderPrimitives::filled_rounded_rectangle(ContinueButton::left, ContinueButton::top,
         ContinueButton::right, ContinueButton::bottom, 6, 6, hovered ? rgb(149,104,59) : rgb(94,65,39));
-    al_draw_rounded_rectangle(ContinueButton::left, ContinueButton::top,
+    renderPrimitives::rounded_rectangle(ContinueButton::left, ContinueButton::top,
         ContinueButton::right, ContinueButton::bottom, 6, 6, combatEffects::tint(235,200,149,.65f), 1.f);
     label(640, 559, "下一關", cream, 1.75f);
  }
@@ -206,22 +208,22 @@ void GameRenderer::drawContinueButton(Vec mouse, ALLEGRO_COLOR cream) {
 void GameRenderer::drawDeathResult(const char* result,const char* action,int best) {
     const auto border=rgb(173,82,59);
     const auto cream=rgb(249,213,187);
-    al_draw_filled_rectangle(0,0,1280,720,combatEffects::tint(11,6,6,.68f));
-    al_draw_filled_rounded_rectangle(350,190,930,524,9,9,rgb(34,17,16));
-    al_draw_rounded_rectangle(350,190,930,524,9,9,border,2.f);
-    al_draw_line(406,269,536,269,border,2.f);
-    al_draw_line(744,269,874,269,border,2.f);
+    renderPrimitives::filled_rectangle(0,0,1280,720,combatEffects::tint(11,6,6,.68f));
+    renderPrimitives::filled_rounded_rectangle(350,190,930,524,9,9,rgb(34,17,16));
+    renderPrimitives::rounded_rectangle(350,190,930,524,9,9,border,2.f);
+    renderPrimitives::line(406,269,536,269,border,2.f);
+    renderPrimitives::line(744,269,874,269,border,2.f);
     label(640,210,"死亡",rgb(255,178,149),6.7f);
     label(640,335,result,cream,2.1f);
     char record[64];
     std::snprintf(record,sizeof(record),"最高分　%d",best);
     label(640,384,record,cream,1.65f);
-    al_draw_filled_rounded_rectangle(451,444,829,499,5,5,rgb(115,54,42));
+    renderPrimitives::filled_rounded_rectangle(451,444,829,499,5,5,rgb(115,54,42));
     label(640,457,action,cream,1.8f);
 }
 
 void GameRenderer::drawDuelScore(const Duel& duel, ALLEGRO_COLOR cream) {
-    al_draw_filled_rounded_rectangle(425,250,855,520,8,8,al_map_rgba(20,15,10,225));
+    renderPrimitives::filled_rounded_rectangle(425,250,855,520,8,8,al_premul_rgba(20,15,10,225));
     char line[160];
     std::snprintf(line, sizeof(line), "命中 %d／%d 發　+%d", duel.hits, duel.shots, duel.result.accuracy);
     label(640, 275, line, cream, 2);
@@ -254,9 +256,9 @@ unsigned GameRenderer::consumePartLandings() {
 
 void GameRenderer::drawPause(int selected,int score,int best,int roundPoints) {
     const auto ink=rgb(245,217,174);
-    al_draw_filled_rectangle(0,0,1280,720,al_map_rgba(8,6,5,156));
-    al_draw_filled_rounded_rectangle(401,165,879,590,9,9,rgb(39,26,19));
-    al_draw_rounded_rectangle(401,165,879,590,9,9,rgb(147,109,70),2);
+    renderPrimitives::filled_rectangle(0,0,1280,720,al_premul_rgba(8,6,5,156));
+    renderPrimitives::filled_rounded_rectangle(401,165,879,590,9,9,rgb(39,26,19));
+    renderPrimitives::rounded_rectangle(401,165,879,590,9,9,rgb(147,109,70),2);
     char text[96];
     std::snprintf(text,sizeof(text),"總分　%d",score);
     label(640,193,text,ink,3.3f);
@@ -267,7 +269,7 @@ void GameRenderer::drawPause(int selected,int score,int best,int roundPoints) {
     };
     for (int row=0;row<PauseMenu::Count;++row) {
         const float top=PauseMenu::top+row*PauseMenu::spacing;
-        al_draw_filled_rounded_rectangle(PauseMenu::left,top,PauseMenu::right,top+PauseMenu::height,
+        renderPrimitives::filled_rounded_rectangle(PauseMenu::left,top,PauseMenu::right,top+PauseMenu::height,
                                         5,5,selected==row ? rgb(133,89,53) : rgb(76,52,35));
         label(640,top+10,options[row],ink,1.85f);
     }
@@ -285,11 +287,12 @@ void GameRenderer::configure(Bonus& bonus) {
     if (!realtime.reset(bonus)) throw std::runtime_error("Cannot load the current bonus stage. See asset_log.txt.");
 }
 
-void GameRenderer::drawTransition(int round) {
+void GameRenderer::drawTransition(int round,bool showUI) {
     al_clear_to_color(rgb(28,20,16));
     auto* backdrop=arena(round);
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
-    al_draw_filled_rectangle(0,0,1280,720,combatEffects::tint(20,13,9,.68f));
+    if (!showUI) return;
+    renderPrimitives::filled_rectangle(0,0,1280,720,combatEffects::tint(20,13,9,.68f));
     char stage[72];
     std::snprintf(stage,sizeof(stage),"前往第 %d 關",round);
     label(640,297,stage,rgb(248,219,170),3.6f);
@@ -326,7 +329,7 @@ void GameRenderer::refreshBonusAim(Bonus& bonus,Vec mouse) {
     realtime.update(bonus,0,mouse,true);
 }
 
-void GameRenderer::drawBonus(const Bonus& b,Vec mouse) {
+void GameRenderer::drawBonus(const Bonus& b,Vec mouse,bool showUI) {
     al_clear_to_color(rgb(39,30,23));
     al_draw_scaled_bitmap(town,0,0,al_get_bitmap_width(town),al_get_bitmap_height(town),0,0,1280,720,0);
     const auto cream=rgb(245,217,174);
@@ -339,11 +342,11 @@ void GameRenderer::drawBonus(const Bonus& b,Vec mouse) {
             const Vec p=target.pos;
             const float r=target.radius;
             if (b.stage<=2) {
-                al_draw_filled_rounded_rectangle(p.x-r*.58f,p.y-r*.43f,p.x+r*.58f,p.y+r,5,5,rgb(84,101,68));
-                al_draw_filled_rectangle(p.x-r*.19f,p.y-r,p.x+r*.19f,p.y-r*.30f,rgb(106,118,76));
+                renderPrimitives::filled_rounded_rectangle(p.x-r*.58f,p.y-r*.43f,p.x+r*.58f,p.y+r,5,5,rgb(84,101,68));
+                renderPrimitives::filled_rectangle(p.x-r*.19f,p.y-r,p.x+r*.19f,p.y-r*.30f,rgb(106,118,76));
             } else {
-                al_draw_filled_circle(p.x,p.y,r,rgb(144,52,33));
-                if (b.stage==4) al_draw_circle(p.x,p.y,r*.65f,cream,3);
+                renderPrimitives::filled_circle(p.x,p.y,r,rgb(144,52,33));
+                if (b.stage==4) renderPrimitives::circle(p.x,p.y,r*.65f,cream,3);
             }
         }
     }
@@ -351,16 +354,18 @@ void GameRenderer::drawBonus(const Bonus& b,Vec mouse) {
     for (const auto& projectile : b.bullets) combatEffects::projectile(projectile);
     combatEffects::muzzle(b.player);
 
-    al_draw_filled_rectangle(0,0,1280,110,combatEffects::tint(25,18,12,.82f));
+    checkRenderErrors("bonus world");
+    if (!showUI) return;
+    renderPrimitives::filled_rectangle(0,0,1280,110,combatEffects::tint(25,18,12,.82f));
     char buffer[256];
     std::snprintf(buffer,sizeof(buffer),"獎勵關 %d｜%s｜剩餘 %02d 秒",b.stage,b.introTitle(),int(std::ceil(b.remaining)));
     label(640,22,buffer,cream,2);
     label(640,58,b.introBody(),rgb(228,201,160),1.45f);
-    al_draw_filled_circle(85,635,59,rgb(42,40,36));
-    al_draw_circle(85,635,57,b.inside ? cream : rgb(130,120,100),3);
+    renderPrimitives::filled_circle(85,635,59,rgb(42,40,36));
+    renderPrimitives::circle(85,635,57,b.inside ? cream : rgb(130,120,100),3);
     for (int i=0;i<6;++i) {
         const float a=i*PI/3-PI/2+(6-b.player.gun.ammo)*PI/3;
-        al_draw_filled_circle(85+31*std::cos(a),635+31*std::sin(a),12,
+        renderPrimitives::filled_circle(85+31*std::cos(a),635+31*std::sin(a),12,
                               i<b.player.gun.ammo ? rgb(200,158,72) : rgb(20,20,19));
     }
     std::snprintf(buffer,sizeof(buffer),"剩餘子彈 %d／6",b.player.gun.ammo);
@@ -371,9 +376,9 @@ void GameRenderer::drawBonus(const Bonus& b,Vec mouse) {
         else std::snprintf(buffer,sizeof(buffer),"滑鼠移到左下角的輪盤，等倒數");
         label(640,272,buffer,cream,2.4f);
     } else if (b.elapsed<.6f) label(640,145,"開槍！",cream,4);
-    else if (!b.finished) al_draw_circle(mouse.x,mouse.y,12,cream,2);
+    else if (!b.finished) renderPrimitives::circle(mouse.x,mouse.y,12,cream,2);
     if (b.finished) {
-        al_draw_filled_rectangle(0,0,1280,720,combatEffects::tint(0,0,0,.63f));
+        renderPrimitives::filled_rectangle(0,0,1280,720,combatEffects::tint(0,0,0,.63f));
         label(640,270,b.failed ? "挑戰失敗" : "挑戰結束",cream,5);
         std::snprintf(buffer,sizeof(buffer),"得分 %d｜命中 %d 次",b.score,b.hits);
         label(640,350,buffer,cream,3);
@@ -417,13 +422,14 @@ std::string rouletteMatchup(int round) {
 }
 }
 
-void GameRenderer::drawFinalIntro(Vec mouse,bool tieBreak,int round) {
+void GameRenderer::drawFinalIntro(Vec mouse,bool tieBreak,int round,bool showUI) {
     using combatEffects::tint;
     const auto cream=rgb(245,217,174);
     al_draw_scaled_bitmap(town,0,0,al_get_bitmap_width(town),al_get_bitmap_height(town),0,0,1280,720,0);
-    al_draw_filled_rectangle(0,0,1280,720,tint(11,8,7,.83f));
-    al_draw_filled_rounded_rectangle(215,124,1065,620,9,9,rgb(32,22,17));
-    al_draw_rounded_rectangle(215,124,1065,620,9,9,rgb(139,103,65),2);
+    renderPrimitives::filled_rectangle(0,0,1280,720,tint(11,8,7,.83f));
+    if (!showUI) return;
+    renderPrimitives::filled_rounded_rectangle(215,124,1065,620,9,9,rgb(32,22,17));
+    renderPrimitives::rounded_rectangle(215,124,1065,620,9,9,rgb(139,103,65),2);
     if (tieBreak) {
         label(640,158,"平手五次，俄羅斯輪盤",cream,4.2f);
         label(640,224,rouletteMatchup(round).c_str(),cream,2.35f);
@@ -440,13 +446,13 @@ void GameRenderer::drawFinalIntro(Vec mouse,bool tieBreak,int round) {
     drawContinueButton(mouse, cream);
  }
 
-void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor,int round) {
+void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Character& actor,int round,bool showUI) {
     using Phase=FinalWheel::Phase;
     using combatEffects::tint;
     const bool tieBreak=wheel.isTieBreak();
     const auto phase=wheel.phase();
     if (tieBreak && phase!=Phase::Loading && phase!=Phase::Spinning) {
-        drawTieBreakScene(wheel,score,best,round);
+        drawTieBreakScene(wheel,score,best,round,showUI);
         return;
     }
     const auto cream=rgb(245,217,174);
@@ -454,14 +460,15 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
     al_clear_to_color(rgb(22,14,12));
     if (phase==Phase::Breaking || phase==Phase::Lost) {
         brokenDisplay.draw(phase==Phase::Lost ? 1.18f+std::min(time,.8f) : time,town);
-        if (phase==Phase::Lost) drawDeathResult("總分歸零。","點擊回第一關",best);
+        if (showUI && phase==Phase::Lost) drawDeathResult("總分歸零。","點擊回第一關",best);
         return;
     }
 
     auto* backdrop=tieBreak ? arena(round) : town;
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
-    al_draw_filled_rectangle(0,0,1280,720,tint(11,8,7,tieBreak ? .65f : .83f));
+    renderPrimitives::filled_rectangle(0,0,1280,720,tint(11,8,7,tieBreak ? .65f : .83f));
     if (phase==Phase::Loading && !tieBreak) brokenDisplay.reset();
+    if (!showUI) return;
     label(640,52,"俄羅斯輪盤",cream,4.5f);
     if (tieBreak) label(640,113,rouletteMatchup(round).c_str(),cream,2.f);
     if (phase!=Phase::Firing && (phase!=Phase::Suspense || time<.49f)) {
@@ -488,32 +495,32 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
         return;
     }
     const float x=640,y=321;
-    al_draw_filled_ellipse(x+7,y+20,160,156,tint(0,0,0,.63f));
-    al_draw_filled_circle(x,y,151,rgb(31,29,27));
-    al_draw_filled_circle(x-3,y-3,143,rgb(100,88,70));
-    al_draw_filled_circle(x,y,135,rgb(56,49,40));
-    al_draw_arc(x,y,138,3.32f,2.25f,tint(210,181,137,.86f),3.5f);
-    al_draw_circle(x,y,124,rgb(117,100,71),2);
-    al_draw_filled_circle(x,y,22,rgb(37,33,27));
-    al_draw_circle(x,y,12,rgb(144,119,82),2.8f);
+    renderPrimitives::filled_ellipse(x+7,y+20,160,156,tint(0,0,0,.63f));
+    renderPrimitives::filled_circle(x,y,151,rgb(31,29,27));
+    renderPrimitives::filled_circle(x-3,y-3,143,rgb(100,88,70));
+    renderPrimitives::filled_circle(x,y,135,rgb(56,49,40));
+    renderPrimitives::arc(x,y,138,3.32f,2.25f,tint(210,181,137,.86f),3.5f);
+    renderPrimitives::circle(x,y,124,rgb(117,100,71),2);
+    renderPrimitives::filled_circle(x,y,22,rgb(37,33,27));
+    renderPrimitives::circle(x,y,12,rgb(144,119,82),2.8f);
     for(int i=0;i<FinalWheel::slots;++i) {
         const float angle=wheel.angle()+i*FinalWheel::slotStep-PI*.5f;
         const Vec slot{x+88*std::cos(angle),y+88*std::sin(angle)};
         const bool selected=phase==Phase::Suspense && wheel.selected()==i;
-        al_draw_filled_circle(slot.x,slot.y,31,rgb(18,17,15));
-        al_draw_filled_circle(slot.x,slot.y+2,26,rgb(7,7,7));
-        al_draw_circle(slot.x,slot.y,29,selected ? rgb(244,179,102) : rgb(129,109,78),2.1f);
+        renderPrimitives::filled_circle(slot.x,slot.y,31,rgb(18,17,15));
+        renderPrimitives::filled_circle(slot.x,slot.y+2,26,rgb(7,7,7));
+        renderPrimitives::circle(slot.x,slot.y,29,selected ? rgb(244,179,102) : rgb(129,109,78),2.1f);
         if ((tieBreak && phase!=Phase::Loading) || !wheel.occupied(i)) continue;
         const float insertion=smooth01(wheel.insertion(i));
         const Vec start{975,525};
         finalVisual::casing(start+(slot-start)*insertion,.91f+insertion*.39f,insertion>.83f);
     }
-    al_draw_filled_triangle(x,177,x-12,150,x+12,150,rgb(218,170,99));
+    renderPrimitives::filled_triangle(x,177,x-12,150,x+12,150,rgb(218,170,99));
     if (phase==Phase::Won) {
         for(int i=0;i<22;++i) {
             const float angle=i*2.399963f;
             const float distance=155+std::min(time,.9f)*(127+i%3*29.f);
-            al_draw_filled_circle(x+std::cos(angle)*distance,y+std::sin(angle)*distance,2.3f,
+            renderPrimitives::filled_circle(x+std::cos(angle)*distance,y+std::sin(angle)*distance,2.3f,
                                   tint(245,199,107,.69f));
         }
         char result[100];
@@ -543,16 +550,16 @@ void GameRenderer::drawFinal(const FinalWheel& wheel,int score,int best,const Ch
     for(int i=0;i<2;++i) {
         const float left=i ? 765.f : 415.f;
         const float center=left+50;
-        al_draw_filled_rounded_rectangle(left,540,left+100,600,6,6,rgb(108,74,43));
-        al_draw_filled_rectangle(center-13,568,center+13,572,cream);
-        if (i) al_draw_filled_rectangle(center-2,557,center+2,583,cream);
+        renderPrimitives::filled_rounded_rectangle(left,540,left+100,600,6,6,rgb(108,74,43));
+        renderPrimitives::filled_rectangle(center-13,568,center+13,572,cream);
+        if (i) renderPrimitives::filled_rectangle(center-2,557,center+2,583,cream);
     }
     const auto startColor=wheel.canSpin() ? rgb(120,65,41) : rgb(62,55,48);
-    al_draw_filled_rounded_rectangle(470,625,810,680,6,6,startColor);
+    renderPrimitives::filled_rounded_rectangle(470,625,810,680,6,6,startColor);
     label(640,641,"旋轉",cream,2.2f);
  }
 
-void GameRenderer::drawTieBreakScene(const FinalWheel& wheel,int score,int best,int round) {
+void GameRenderer::drawTieBreakScene(const FinalWheel& wheel,int score,int best,int round,bool showUI) {
     using Phase=FinalWheel::Phase;
     using combatEffects::tint;
     const auto phase=wheel.phase();
@@ -586,17 +593,18 @@ void GameRenderer::drawTieBreakScene(const FinalWheel& wheel,int score,int best,
 
     auto* backdrop=arena(round);
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
-    al_draw_filled_rectangle(0,0,1280,720,tint(34,22,15,.46f+.14f*focus));
+    renderPrimitives::filled_rectangle(0,0,1280,720,tint(34,22,15,.46f+.14f*focus));
     if (outcome<0) {
         const float pulse=.5f+.5f*std::cos(time*(7.f+5.f*pressure));
-        al_draw_ellipse(playerActive ? 436.f : 844.f,562,44+3*pulse,9,tint(240,164,84,.28f+.34f*pulse),2.f);
+        renderPrimitives::ellipse(playerActive ? 436.f : 844.f,562,44+3*pulse,9,tint(240,164,84,.28f+.34f*pulse),2.f);
     }
     drawRouletteSilhouette({436,562},1,playerActive ? lift : 0.f,playerActive ? fall : 0.f,flash && playerActive);
     drawRouletteSilhouette({844,562},-1,playerActive ? 0.f : lift,playerActive ? 0.f : fall,flash && !playerActive);
     al_use_transform(&previous);
-    al_draw_filled_rectangle(0,0,1280,121,tone);
-    al_draw_filled_rectangle(0,589,1280,720,tone);
+    renderPrimitives::filled_rectangle(0,0,1280,121,tone);
+    renderPrimitives::filled_rectangle(0,589,1280,720,tone);
 
+    if (!showUI) return;
     label(640,15,"俄羅斯輪盤",cream,3.4f);
     label(640,60,rouletteMatchup(round).c_str(),cream,1.8f);
     char turn[96];
@@ -605,7 +613,7 @@ void GameRenderer::drawTieBreakScene(const FinalWheel& wheel,int score,int best,
     label(640,91,turn,cream,1.8f);
 
     if (phase==Phase::PlayerTurn) {
-        al_draw_filled_rounded_rectangle(470,625,810,680,6,6,rgb(120,65,41));
+        renderPrimitives::filled_rounded_rectangle(470,625,810,680,6,6,rgb(120,65,41));
         label(640,641,"扣下扳機",cream,2.2f);
     } else if (phase==Phase::Empty) {
         constexpr std::array<const char*,6> playerReactions{
@@ -636,7 +644,7 @@ void GameRenderer::drawTieBreakScene(const FinalWheel& wheel,int score,int best,
     }
 }
 
-void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best) {
+void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best,bool showUI) {
     al_clear_to_color(rgb(39,30,23));
     auto* backdrop=arena(menu ? 1 : d.round);
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),0,0,1280,720,0);
@@ -645,19 +653,19 @@ void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best) {
     for (int i = 0; i < 38; ++i) {
         const float x = std::fmod(i*137.31f + d.elapsed*19, 1280.f);
         const float y = 430 + std::fmod(i*37.7f, 170.f);
-        al_draw_filled_ellipse(x, y, 2.2f, .75f, combatEffects::tint(217,174,118,.21f));
+        renderPrimitives::filled_ellipse(x, y, 2.2f, .75f, combatEffects::tint(217,174,118,.21f));
     }
  if (menu) {
     const auto cream=rgb(245,215,168);
-    al_draw_filled_rectangle(0,0,1280,720,al_map_rgba(11,8,6,176));
+    renderPrimitives::filled_rectangle(0,0,1280,720,al_premul_rgba(11,8,6,176));
     label(640,156,"正午決鬥",rgb(251,218,158),5.8f);
     char record[96];
     std::snprintf(record,sizeof(record),"最高分　%d",best);
     label(640,281,record,cream,2.2f);
     const auto button=[&](float left,float right,const char* name) {
         const bool hover=d.mouse.x>=left && d.mouse.x<=right && d.mouse.y>=377 && d.mouse.y<=448;
-        al_draw_filled_rounded_rectangle(left,377,right,448,6,6,hover ? rgb(135,80,45) : rgb(82,52,32));
-        al_draw_rounded_rectangle(left,377,right,448,6,6,rgb(180,137,82),1.f);
+        renderPrimitives::filled_rounded_rectangle(left,377,right,448,6,6,hover ? rgb(135,80,45) : rgb(82,52,32));
+        renderPrimitives::rounded_rectangle(left,377,right,448,6,6,rgb(180,137,82),1.f);
         label((left+right)*.5f,397,name,cream,2.5f);
     };
     button(465,815,"開始對決");
@@ -665,7 +673,7 @@ void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best) {
     for (int i=0;i<3;++i) {
         const float left=398.f+i*166.f;
         const bool selected=i==static_cast<int>(d.difficulty);
-        al_draw_filled_rounded_rectangle(left,480,left+152,523,4,4,
+        renderPrimitives::filled_rounded_rectangle(left,480,left+152,523,4,4,
                                          selected ? rgb(145,90,48) : rgb(82,52,32));
         label(left+76,489,difficultyNames[i],cream,1.75f);
     }
@@ -696,19 +704,21 @@ void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best) {
  if (d.feedback.flash>0 && damage!=DamageVisualState::Off) {
     const auto point=d.feedback.flashPoint;
     const float alpha=(d.feedback.flash/.082f)*(damage==DamageVisualState::Reduced ? .21f : .43f);
-    al_draw_filled_circle(point.x,point.y,3.f,combatEffects::tint(246,206,145,alpha));
-    al_draw_circle(point.x,point.y,5.f+6.f*(1-d.feedback.flash/.082f),
+    renderPrimitives::filled_circle(point.x,point.y,3.f,combatEffects::tint(246,206,145,alpha));
+    renderPrimitives::circle(point.x,point.y,5.f+6.f*(1-d.feedback.flash/.082f),
                    combatEffects::tint(235,172,105,alpha*.53f),1.2f);
  }
  combatEffects::muzzle(d.player);
  combatEffects::muzzle(d.enemy);
  al_use_transform(&old);
+ checkRenderErrors("duel world");
+ if (!showUI) return;
  const auto cream = rgb(245,217,174);
  for (int side = 0; side < 2; ++side) {
     const float x = side ? 820.f : 40.f;
     const auto& actor = side ? d.enemy : d.player;
-    al_draw_filled_rectangle(x, 42, x + 420, 62, rgb(38,29,23));
-    al_draw_filled_rectangle(x + 3, 45, x + 3 + 414*actor.hp/100, 59, rgb(161,56,42));
+    renderPrimitives::filled_rectangle(x, 42, x + 420, 62, rgb(38,29,23));
+    renderPrimitives::filled_rectangle(x + 3, 45, x + 3 + 414*actor.hp/100, 59, rgb(161,56,42));
     label(x, 20, side ? "對手" : "你", cream, 2, ALLEGRO_ALIGN_LEFT);
  }
  char round[64];
@@ -724,9 +734,9 @@ void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best) {
 
  if (d.canShoot() && !(d.state == State::Win && ContinueButton::contains(d.mouse))) {
     const Vec aim = d.mouse;
-    al_draw_circle(aim.x, aim.y, 12, cream, 1);
-    al_draw_line(aim.x - 17, aim.y, aim.x + 17, aim.y, cream, 1);
-    al_draw_line(aim.x, aim.y - 17, aim.x, aim.y + 17, cream, 1);
+    renderPrimitives::circle(aim.x, aim.y, 12, cream, 1);
+    renderPrimitives::line(aim.x - 17, aim.y, aim.x + 17, aim.y, cream, 1);
+    renderPrimitives::line(aim.x, aim.y - 17, aim.x, aim.y + 17, cream, 1);
  }
  label(1240, 680, muted ? "M 開啟音效" : "M 關閉音效", cream, 1.5f, ALLEGRO_ALIGN_RIGHT);
  }

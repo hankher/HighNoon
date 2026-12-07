@@ -1,3 +1,5 @@
+#include "RenderPrimitives.h"
+#include "RenderDiagnostics.h"
 #include "LiveModel.h"
 #include "LivePhysics.h"
 #include "RealtimeDuel.h"
@@ -661,34 +663,78 @@ public:
     GlPass() {
         glGetIntegerv(GL_CURRENT_PROGRAM,&program);
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&vao);
-        glGetIntegerv(GL_ACTIVE_TEXTURE,&active);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&buffer);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFbo);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFbo);
+        glGetIntegerv(GL_VIEWPORT,viewport);
+        glGetIntegerv(GL_SCISSOR_BOX,scissorBox);
+        glGetBooleanv(GL_COLOR_WRITEMASK,colorMask);
+        glGetIntegerv(GL_DEPTH_FUNC,&depthFunc);
+        glGetBooleanv(GL_DEPTH_WRITEMASK,&writeDepth);
+        glGetIntegerv(GL_BLEND_SRC_RGB,&srcRgb);
+        glGetIntegerv(GL_BLEND_DST_RGB,&dstRgb);
+        glGetIntegerv(GL_BLEND_SRC_ALPHA,&srcAlpha);
+        glGetIntegerv(GL_BLEND_DST_ALPHA,&dstAlpha);
+        glGetIntegerv(GL_BLEND_EQUATION_RGB,&rgbEquation);
+        glGetIntegerv(GL_BLEND_EQUATION_ALPHA,&alphaEquation);
+        glGetIntegerv(GL_ACTIVE_TEXTURE,&activeTexture);
         for (unsigned i=0;i<textures.size();++i) {
             glActiveTexture(GL_TEXTURE0+i);
             glGetIntegerv(GL_TEXTURE_BINDING_2D,&textures[i]);
         }
+
+        // 3D 投影維持 1280×720。同一個內容矩形也限制清除深度與背景以外的繪圖。
+        int x=0,y=0,w=0,h=0;
+        al_get_clipping_rectangle(&x,&y,&w,&h);
+        const int bottom=viewport[1]+viewport[3]-y-h;
+        glViewport(viewport[0]+x,bottom,w,h);
+        glScissor(viewport[0]+x,bottom,w,h);
+        glEnable(GL_SCISSOR_TEST);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(GL_TRUE);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
         glActiveTexture(GL_TEXTURE0);
-        glGetIntegerv(GL_DEPTH_FUNC,&depthFunc);
-        glGetBooleanv(GL_DEPTH_WRITEMASK,&write);
-        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE);
-        glDisable(GL_BLEND); glDisable(GL_CULL_FACE);
-        glClear(GL_DEPTH_BUFFER_BIT);
+        const GLfloat farDepth=1;
+        glClearBufferfv(GL_DEPTH,0,&farDepth);
     }
+
     ~GlPass() {
-        glUseProgram(program); glBindVertexArray(vao);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,drawFbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER,readFbo);
+        glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+        glScissor(scissorBox[0],scissorBox[1],scissorBox[2],scissorBox[3]);
+        glColorMask(colorMask[0],colorMask[1],colorMask[2],colorMask[3]);
+        glDepthFunc(depthFunc);
+        glDepthMask(writeDepth);
+        glBlendFuncSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);
+        glBlendEquationSeparate(rgbEquation,alphaEquation);
+        restore(GL_DEPTH_TEST,depth);
+        restore(GL_BLEND,blend);
+        restore(GL_CULL_FACE,cull);
+        restore(GL_SCISSOR_TEST,scissor);
+        glUseProgram(program);
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER,buffer);
         for (unsigned i=0;i<textures.size();++i) {
             glActiveTexture(GL_TEXTURE0+i);
             glBindTexture(GL_TEXTURE_2D,textures[i]);
         }
-        glActiveTexture(active);
-        glDepthFunc(depthFunc); glDepthMask(write);
-        restore(GL_DEPTH_TEST,depth); restore(GL_BLEND,blend); restore(GL_CULL_FACE,cull);
+        glActiveTexture(activeTexture);
     }
+
 private:
     static void restore(GLenum name,GLboolean enable) { if (enable) glEnable(name); else glDisable(name); }
-    GLint program=0,vao=0,active=0,depthFunc=0;
+    GLint program=0,vao=0,buffer=0,drawFbo=0,readFbo=0,viewport[4]{},scissorBox[4]{};
+    GLint activeTexture=0,depthFunc=0,srcRgb=0,dstRgb=0,srcAlpha=0,dstAlpha=0,rgbEquation=0,alphaEquation=0;
     std::array<GLint,3> textures{};
-    GLboolean depth=glIsEnabled(GL_DEPTH_TEST),blend=glIsEnabled(GL_BLEND),cull=glIsEnabled(GL_CULL_FACE),write=0;
+    GLboolean depth=glIsEnabled(GL_DEPTH_TEST),blend=glIsEnabled(GL_BLEND),
+              cull=glIsEnabled(GL_CULL_FACE),scissor=glIsEnabled(GL_SCISSOR_TEST);
+    GLboolean writeDepth=0,colorMask[4]{};
 };
+
 }
 
 struct RealtimeDuel::Impl {
@@ -773,9 +819,10 @@ struct RealtimeDuel::Impl {
         for (const auto& [actor,character]:actors) {
             if (!actor) continue;
             const auto point=actor->ground()+shift;
-            al_draw_filled_ellipse(point.x+12,point.y,actor->down() ? 69 : 45,8,
+            renderPrimitives::filled_ellipse(point.x+12,point.y,actor->down() ? 69 : 45,8,
                                   al_map_rgba_f(.095f,.068f,.047f,.49f));
         }
+        checkRenderErrors("background and character shadows");
         GlPass pass;
         glUseProgram(program);
         glUniform1i(glGetUniformLocation(program,"albedo"),0);

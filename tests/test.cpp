@@ -1,3 +1,4 @@
+#include "WindowLayout.h"
 #include "Duel.h"
 #include "Bonus.h"
 #include "PoseMesh.h"
@@ -728,7 +729,24 @@ static void testTrailFinale() {
     assert(!finale.hitBell());
 }
 
+static void testWindowLayout() {
+    const auto normal=WindowLayout::fit(1600,900);
+    assert(normal.x==0 && normal.y==0 && normal.w==1600 && normal.h==900);
+    const auto wide=WindowLayout::fit(2560,1080);
+    assert(wide.x==320 && wide.y==0 && wide.w==1920);
+    assert(!wide.aim(wide.x-1,400) && !wide.aim(wide.x+wide.w,400));
+    const auto portrait=WindowLayout::fit(1000,1200);
+    assert(portrait.y>0 && !portrait.aim(500,portrait.y-1));
+    const auto retina=WindowLayout::fit(2880,1800);
+    const auto center=retina.aim(1440,900);
+    assert(center && center->x==640 && center->y==360);
+    const auto left=retina.aim(retina.x,retina.y);
+    assert(left && left->x==0 && left->y==0);
+    assert(!WindowLayout::fit(0,0).aim(0,0));
+}
+
 int main() {
+    testWindowLayout();
     testPhysicalDuelRules();
     testRealtimeDrawAndMuzzle();
     testFinalTrigger();
