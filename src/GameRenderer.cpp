@@ -329,7 +329,7 @@ void GameRenderer::refreshBonusAim(Bonus& bonus,Vec mouse) {
     realtime.update(bonus,0,mouse,true);
 }
 
-void GameRenderer::drawBonus(const Bonus& b,Vec mouse,bool showUI) {
+void GameRenderer::drawBonus(const Bonus& b,bool showUI) {
     al_clear_to_color(rgb(39,30,23));
     al_draw_scaled_bitmap(town,0,0,al_get_bitmap_width(town),al_get_bitmap_height(town),0,0,1280,720,0);
     const auto cream=rgb(245,217,174);
@@ -376,7 +376,6 @@ void GameRenderer::drawBonus(const Bonus& b,Vec mouse,bool showUI) {
         else std::snprintf(buffer,sizeof(buffer),"滑鼠移到左下角的輪盤，等倒數");
         label(640,272,buffer,cream,2.4f);
     } else if (b.elapsed<.6f) label(640,145,"開槍！",cream,4);
-    else if (!b.finished) renderPrimitives::circle(mouse.x,mouse.y,12,cream,2);
     if (b.finished) {
         renderPrimitives::filled_rectangle(0,0,1280,720,combatEffects::tint(0,0,0,.63f));
         label(640,270,b.failed ? "挑戰失敗" : "挑戰結束",cream,5);
@@ -732,11 +731,5 @@ void GameRenderer::draw(const Duel& d,bool menu,bool muted,int best,bool showUI)
  drawDuelStatus(d,cream);
  if (d.state==State::Win) drawDuelScore(d, cream);
 
- if (d.canShoot() && !(d.state == State::Win && ContinueButton::contains(d.mouse))) {
-    const Vec aim = d.mouse;
-    renderPrimitives::circle(aim.x, aim.y, 12, cream, 1);
-    renderPrimitives::line(aim.x - 17, aim.y, aim.x + 17, aim.y, cream, 1);
-    renderPrimitives::line(aim.x, aim.y - 17, aim.x, aim.y + 17, cream, 1);
- }
  label(1240, 680, muted ? "M 開啟音效" : "M 關閉音效", cream, 1.5f, ALLEGRO_ALIGN_RIGHT);
  }

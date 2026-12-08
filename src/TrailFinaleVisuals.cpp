@@ -288,9 +288,6 @@ void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best,
         case Phase::Aim:
             label(640,627,"用滑鼠瞄準，點一下開槍。你只剩一發。",cream,1.9f);
             label(640,668,"打中鎮鐘加 500 分。",cream,1.7f);
-            renderPrimitives::circle(mouse.x,mouse.y,11,cream,1.5f);
-            line({mouse.x-17,mouse.y},{mouse.x+17,mouse.y},cream,1.f);
-            line({mouse.x,mouse.y-17},{mouse.x,mouse.y+17},cream,1.f);
             break;
         case Phase::Shot:
             if (t>.21f) label(640,641,finale.hitBell() ? "鐘響了，消息一路傳回鎮上。" : "鐘沒響，這場對決已經結束。",cream,1.9f);

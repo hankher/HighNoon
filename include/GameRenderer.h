@@ -55,7 +55,7 @@ public:
     void animate(Duel& duel,float dt);
     void animate(Bonus& bonus,float dt,Vec mouse);
     void refreshBonusAim(Bonus& bonus,Vec mouse);
-    void drawBonus(const Bonus& b,Vec mouse,bool showUI);
+    void drawBonus(const Bonus& b,bool showUI);
 
     explicit GameRenderer(RuntimeAssets& assets);
     ~GameRenderer();

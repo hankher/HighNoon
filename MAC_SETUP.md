@@ -79,3 +79,18 @@ HIGHNOON_RENDER_DIAGNOSTICS=1 HIGHNOON_QA_WINDOW_CHECK=1 ./run-mac.sh
 ~~~
 
 Windows 已在一般 Context 與強制 Core Profile 通過九場對手載入與射擊。Core Profile 另通過暫停、四個獎勵關、決鬥結算、輪盤與故事結尾。視窗測試從 1100×540 換到 950×730，切到 1920×1080 全螢幕後恢復原尺寸，驗證黑邊拒絕點擊且準備區正常。上述執行的 GL 錯誤為 0。測試未涵蓋 MacBook 實機顯示。
+
+## 滑鼠延遲診斷
+
+預設使用系統呈現的自訂西部準星。若系統無法設定該圖案，遊戲會嘗試隱藏系統游標，並在每幀最後用最新滑鼠座標畫準星。按鈕、槍套和射擊仍按原始事件順序處理，射擊使用按下扳機當下的座標。
+
+~~~bash
+HIGHNOON_INPUT_DIAGNOSTICS=1 ./run-mac.sh
+HIGHNOON_INPUT_DIAGNOSTICS=1 HIGHNOON_CURSOR=software ./run-mac.sh
+HIGHNOON_INPUT_DIAGNOSTICS=1 HIGHNOON_VSYNC=on ./run-mac.sh
+HIGHNOON_INPUT_DIAGNOSTICS=1 HIGHNOON_VSYNC=off ./run-mac.sh
+~~~
+
+每次結束後先另存 `asset_log.txt` 再開始下一輪。看 `Input cursor` 是否實際啟用原生準星，`Input VSync` 會記錄請求及 Allegro 回報值。`Input queue` 記錄滑鼠移動、按鈕及計時事件等待多久、最多積壓幾個計時步，以及合併多少次移動。`Input frames` 記錄幀間隔、CPU 繪製、交換緩衝區耗時及最後取樣到交換返回的時間。後兩項為程式量測時間。測量螢幕實際顯示延遲時，需用高速錄影同時拍到滑鼠與畫面。
+
+在主選單、決鬥和粒子密集期間快速左右移動滑鼠後停住，確認游標當下停住且畫面只有一個游標。拖曳縮放視窗並用 F11 測試全螢幕，確認黑邊不接收點擊，槍套倒數能取消、快速移動中按下仍命中按下當時瞄準的位置。Apple Silicon、Intel、Retina 及外接螢幕的實際輸入與顯示延遲需在對應 Mac 上測試。

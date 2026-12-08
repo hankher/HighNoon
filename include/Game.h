@@ -7,6 +7,9 @@
 #include <filesystem>
 #include <memory>
 
+class AimCursor;
+class InputProfiler;
+
 class Game {
     Duel duel;
     Bonus bonus;
@@ -89,7 +92,8 @@ class Game {
 
     void captureCombatPreview(StressRun& stress,GameRenderer& renderer,RuntimeAssets& assets);
 
-    void drawFrame(GameRenderer& renderer, ALLEGRO_DISPLAY* display, bool muted,StressRun& stress,RuntimeAssets& assets);
+    void drawFrame(GameRenderer& renderer, ALLEGRO_DISPLAY* display, bool muted,StressRun& stress,RuntimeAssets& assets,
+                   AimCursor& cursor,InputProfiler& input,bool scriptedPointer);
 
 public:
     int run();
