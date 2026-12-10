@@ -512,7 +512,7 @@ int Game::run() {
     const bool previewTrail=std::getenv("HIGHNOON_PREVIEW_TRAIL_FINALE")!=nullptr;
     const bool windowCheck=std::getenv("HIGHNOON_QA_WINDOW_CHECK")!=nullptr;
     const bool qa=windowCheck || previewTieBreak || previewTrail || std::getenv("HIGHNOON_STRESS_SECONDS") || std::getenv("HIGHNOON_QA");
-    scores.open(assets.resolve(qa ? "qa-highscore.txt" : "highscore.txt"));
+    scores.open(assets.dataPath(qa ? "qa-highscore.txt" : "highscore.txt"));
     assets.log()<<"High score loaded: "<<scores.best()<<'\n';
     const auto init = [&](bool ok, const char* name) {
         assets.log() << name << ": " << (ok ? "OK" : "FAILED") << '\n';
@@ -624,7 +624,7 @@ int Game::run() {
         if (stress.comparison) duel.setReplaySeed(29);
         {
             if (const char* folder=std::getenv("HIGHNOON_QA_PREVIEW")) {
-                stress.preview=assets.resolve(folder);
+                stress.preview=assets.dataPath(folder);
                 std::filesystem::create_directories(stress.preview);
                 al_set_new_bitmap_depth(24);
                 stress.previewBitmap.reset(al_create_bitmap(1600,900));

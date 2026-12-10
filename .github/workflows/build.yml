@@ -50,10 +50,11 @@ jobs:
       - name: Build and test
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
         run: |
           test "$(uname -m)" = "$EXPECTED_ARCH"
           make clean
-          make -j3 release
+          make -j3 release LDFLAGS=-Wl,-headerpad_max_install_names
           make test
           test "$(lipo -archs ./HighNoon)" = "$EXPECTED_ARCH"
           otool -L ./HighNoon
@@ -64,3 +65,14 @@ jobs:
             echo "Assimp: $model"
             assimp info "$model" > /dev/null
           done
+      - name: Package the macOS app
+        run: |
+          brew install dylibbundler
+          bash package-mac.sh
+      - name: Upload the macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: HighNoon-macOS-${{ matrix.arch }}
+          path: build/macos-packages/HighNoon-macOS-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0

@@ -797,7 +797,7 @@ struct RealtimeDuel::Impl {
         program=buildLiveShader();
         reload();
         if (std::getenv("HIGHNOON_PHYSICS_TELEMETRY")) {
-            telemetry.open(a.resolve("physical_telemetry.csv"),std::ios::trunc);
+            telemetry.open(a.dataPath("physical_telemetry.csv"),std::ios::trunc);
             if (telemetry) telemetry<<std::setprecision(8)
                 <<"frame,actor,simulation_s,ticks,behavior,hp,ammo,com_x,com_y,com_z,com_speed,right_foot,left_foot,"
                   "ground_contacts,substep_anchor_max,substep_ground_max,length_error,render_error,tracking_rms,"
