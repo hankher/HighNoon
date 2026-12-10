@@ -8,6 +8,13 @@
 
 也可以從 GitHub 首頁右側的 **Releases** 進入版本頁，在 **Assets** 找到 EXE。請登入有此儲存庫存取權的 GitHub 帳號。[High Noon v0.29.1 版本頁](https://github.com/hankher/HighNoon/releases/tag/v0.29.1)
 
+## 下載遊戲（macOS 15 以上）
+
+- Apple Silicon（M 系列）[下載 macOS arm64 版](https://github.com/hankher/HighNoon/releases/download/v0.29.1/HighNoon-macOS-arm64.zip)
+- Intel Mac [下載 macOS x86_64 版](https://github.com/hankher/HighNoon/releases/download/v0.29.1/HighNoon-macOS-x86_64.zip)
+
+解壓縮後雙擊 `High Noon.app`。遊戲素材與所需函式庫已包在 App 裡，無須安裝 Homebrew。此版本尚未經 Apple 公證，首次啟動可能需要到「系統設定 → 隱私權與安全性」允許開啟。[Apple 說明](https://support.apple.com/en-us/102445)
+
 ## 私人協作與 Windows 建置
 
 本分支供課程組員在私人 GitHub 儲存庫共同開發。接受邀請後，用 Git Bash clone `experiment/five-draw-roulette`，即可取得原版模型、背景、動畫和音效。 [從零安裝與下載步驟](docs/COLLABORATOR_SETUP.md)
