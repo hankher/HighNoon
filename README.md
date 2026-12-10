@@ -2,6 +2,12 @@
 
 原創西部決鬥遊戲的獨立版本。基準為 `46e7da2`（`v0.29-checkpoint`）與交付時原始專案工作目錄中的最新版修改。收錄九場即時 3D 決鬥、四個獎勵關、三次平手觸發的俄羅斯輪盤，以及第九關後的「最後一發」。即時角色使用同一套進階人物物理。
 
+## 下載遊戲（Windows x64）
+
+下載單檔 EXE 後直接雙擊。第一次啟動會自動解開遊戲素材和 DLL。[下載 HighNoon-Windows-x64.exe](https://github.com/hankher/HighNoon/releases/download/v0.29.1/HighNoon-Windows-x64.exe)
+
+也可以從 GitHub 首頁右側的 **Releases** 進入版本頁，在 **Assets** 找到 EXE。請登入有此儲存庫存取權的 GitHub 帳號。[High Noon v0.29.1 版本頁](https://github.com/hankher/HighNoon/releases/tag/v0.29.1)
+
 ## macOS 建置與啟動
 
 Apple Silicon 與 Intel Mac 請依 [MAC_SETUP.md](MAC_SETUP.md) 在 VS Code clone 私人分支，再執行 `bash setup-mac.sh` 與 `./run-mac.sh`。Mac 使用 Homebrew 原生套件，Windows 繼續使用下方的 UCRT64 流程。
