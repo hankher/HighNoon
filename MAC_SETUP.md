@@ -1,5 +1,7 @@
 # High Noon macOS 安裝指南
 
+想直接遊玩時，請在 GitHub Release 下載對應的 macOS ZIP，解壓縮後開啟 `High Noon.app`。[免安裝版下載說明](README.md#下載遊戲macos-15-以上)
+
 支援 Apple Silicon 和 Intel 的原生建置，沿用 Windows 版的 Git 分支、程式碼、模型、背景、動畫與音效。需要能安裝 Homebrew 依賴的 macOS，以及支援 OpenGL 3.3 或以上的顯示環境。Apple Silicon 請使用原生 VS Code 與終端機。 [Homebrew 系統需求](https://docs.brew.sh/Installation) · [Apple Silicon 圖形 API](https://developer.apple.com/videos/play/wwdc2020/10631/)
 
 ## 1. 在 VS Code 下載私人專案
@@ -45,7 +47,7 @@ make run
 ## 4. 試玩驗收
 
 - 用滑鼠移到準備區再開始對決，按 Esc 開啟暫停選單。筆電若把 F1、F2、F3 當作亮度或音量，可用 Fn 搭配對應功能鍵。
-- 測試五次平手輪盤與最後一關後的結尾。關閉上一個遊戲視窗後再跑下一個指令。
+- 測試三次平手輪盤與最後一關後的結尾。關閉上一個遊戲視窗後再跑下一個指令。
 
 ~~~bash
 HIGHNOON_PREVIEW_TIE_BREAK=1 ./run-mac.sh
