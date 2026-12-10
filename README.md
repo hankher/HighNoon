@@ -2,6 +2,12 @@
 
 原創西部決鬥遊戲的獨立版本。基準為 `46e7da2`（`v0.29-checkpoint`）與交付時原始專案工作目錄中的最新版修改。收錄九場即時 3D 決鬥、四個獎勵關、五次平手的俄羅斯輪盤，以及第九關後的「最後一發」。即時角色使用同一套進階人物物理。
 
+## 下載遊戲（Windows x64）
+
+下載單檔 EXE 後直接雙擊。第一次啟動會自動解開遊戲素材和 DLL。[下載 HighNoon-Windows-x64.exe](https://github.com/hankher/HighNoon/releases/download/v0.29.1/HighNoon-Windows-x64.exe)
+
+也可以從 GitHub 首頁右側的 **Releases** 進入版本頁，在 **Assets** 找到 EXE。請登入有此儲存庫存取權的 GitHub 帳號。[High Noon v0.29.1 版本頁](https://github.com/hankher/HighNoon/releases/tag/v0.29.1)
+
 ## 私人協作與 Windows 建置
 
 本分支供課程組員在私人 GitHub 儲存庫共同開發。接受邀請後，用 Git Bash clone `experiment/five-draw-roulette`，即可取得原版模型、背景、動畫和音效。 [從零安裝與下載步驟](docs/COLLABORATOR_SETUP.md)
