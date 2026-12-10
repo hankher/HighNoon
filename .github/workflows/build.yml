@@ -69,6 +69,42 @@ jobs:
         run: |
           brew install dylibbundler
           bash package-mac.sh
+      - name: Smoke test the relocated app
+        env:
+          ARCHIVE: build/macos-packages/HighNoon-macOS-${{ matrix.arch }}.zip
+        run: |
+          smoke_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$smoke_dir"' EXIT
+          ditto -x -k "$ARCHIVE" "$smoke_dir"
+          python3 - "$smoke_dir" <<'PY'
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          folder = Path(sys.argv[1]).resolve()
+          contents = folder / "High Noon.app/Contents"
+          result = subprocess.run(
+              [contents / "MacOS/HighNoon"],
+              cwd=folder,
+              env={**os.environ, "HIGHNOON_STRESS_SECONDS": "3"},
+              capture_output=True, text=True, timeout=45,
+          )
+          print(result.stdout)
+          print(result.stderr, file=sys.stderr)
+          log = Path.home() / "Library/Application Support/High Noon/asset_log.txt"
+          diagnostics = log.read_text()
+          print(diagnostics)
+          if f"Asset root: {contents / 'Resources'}" not in diagnostics:
+              raise SystemExit("The relocated app did not use its bundled resources.")
+          if result.returncode == 0 and "First frame presented:" in diagnostics:
+              print("The packaged app rendered a frame and exited normally.")
+          elif (result.returncode == 2 and "Display, timer and queue: FAILED" in diagnostics
+                or result.returncode == 1 and ("Mouse: FAILED" in diagnostics or "Keyboard: FAILED" in diagnostics)):
+              print("::warning::The package launched, but the hosted runner could not provide a game window or input device.")
+          else:
+              raise SystemExit(f"The packaged game failed to start (exit {result.returncode}).")
+          PY
       - name: Upload the macOS app
         uses: actions/upload-artifact@v4
         with:

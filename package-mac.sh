@@ -45,7 +45,7 @@ plutil -lint "$contents/Info.plist"
 
 # Rewrite every third-party dependency to run from inside the app bundle.
 dylibbundler -b -cd -ns -x "$game" -d "$libraries" \
-    -p '@executable_path/../Frameworks/' -s "$(brew --prefix)/lib" < /dev/null
+    -p '@executable_path/../Frameworks/' -s "$(brew --prefix)/lib" <<< quit
 
 formulae="$(brew deps --union allegro bullet assimp glew)"
 while IFS= read -r formula; do
@@ -60,7 +60,7 @@ done < <(printf '%s\n' allegro assimp bullet glew "$formulae" | sort -u)
 
 for object in "$game" "$libraries"/*.dylib; do
     [[ -L "$object" ]] && continue
-    lipo -verify_arch "$arch" "$object"
+    lipo "$object" -verify_arch "$arch"
 
     loads="$(otool -arch "$arch" -L "$object")"
     while IFS= read -r library; do
@@ -83,9 +83,11 @@ done
 
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" "$archive"
+stagedArchive="$staging/HighNoon.zip"
+ditto -c -k --keepParent "$app" "$stagedArchive"
 mkdir "$staging/relocated"
-ditto -x -k "$archive" "$staging/relocated"
+ditto -x -k "$stagedArchive" "$staging/relocated"
 codesign --verify --deep --strict "$staging/relocated/High Noon.app"
 test -f "$staging/relocated/High Noon.app/Contents/Resources/assets/town.png"
+mv -f "$stagedArchive" "$archive"
 echo "$archive"
