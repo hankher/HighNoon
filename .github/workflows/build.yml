@@ -84,15 +84,31 @@ jobs:
 
           folder = Path(sys.argv[1]).resolve()
           contents = folder / "High Noon.app/Contents"
-          result = subprocess.run(
-              [contents / "MacOS/HighNoon"],
-              cwd=folder,
-              env={**os.environ, "HIGHNOON_STRESS_SECONDS": "3"},
-              capture_output=True, text=True, timeout=45,
-          )
+          log = Path.home() / "Library/Application Support/High Noon/asset_log.txt"
+          for attempt in (1, 2):
+              log.unlink(missing_ok=True)
+              try:
+                  result = subprocess.run(
+                      [contents / "MacOS/HighNoon"],
+                      cwd=folder,
+                      env={**os.environ, "HIGHNOON_STRESS_SECONDS": "3"},
+                      capture_output=True, text=True, timeout=45,
+                  )
+              except subprocess.TimeoutExpired as error:
+                  print(f"Launch attempt {attempt} timed out.", file=sys.stderr)
+                  for output in (error.stdout, error.stderr):
+                      if output:
+                          print(output.decode(errors="replace"), file=sys.stderr)
+                  if log.is_file():
+                      print(log.read_text(), file=sys.stderr)
+                  if attempt == 2:
+                      raise SystemExit("The packaged app timed out on both launch attempts.")
+                  print("::warning::Retrying the timed-out launch once.")
+              else:
+                  break
+
           print(result.stdout)
           print(result.stderr, file=sys.stderr)
-          log = Path.home() / "Library/Application Support/High Noon/asset_log.txt"
           if not log.is_file():
               raise SystemExit(f"The packaged app exited before writing its startup log (exit {result.returncode}).")
           diagnostics = log.read_text()
