@@ -574,7 +574,7 @@ int Game::run() {
         menu=false;
         tiedDuels=drawsToTieBreak;
         openFinalWheel(renderer,true);
-        assets.log()<<"Interactive preview: five-draw roulette intro\n";
+        assets.log()<<"Interactive preview: "<<drawsToTieBreak<<"-draw roulette intro\n";
     } else if (previewTrail) {
         menu=false;
         newDuel(9,renderer);
@@ -616,6 +616,7 @@ int Game::run() {
             if (slot[0]=='4' && slot[1]=='\0') stress.tieBreakSlot=4;
             if (slot[0]=='5' && slot[1]=='\0') stress.tieBreakSlot=5;
         }
+        stress.tieBreakRoundNine=std::getenv("HIGHNOON_QA_TIE_BREAK_ROUND9")!=nullptr;
         stress.pauseCheck=std::getenv("HIGHNOON_QA_PAUSE_CHECK")!=nullptr;
         stress.neckCheck=std::getenv("HIGHNOON_QA_NECK_CHECK")!=nullptr;
         if (const auto* bonusStage=std::getenv("HIGHNOON_QA_BONUS_STAGE"))

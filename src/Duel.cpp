@@ -90,7 +90,7 @@ void Duel::move(Vec point) {
     }
 }
 
-void Duel::shoot(Character& c, Vec target, bool own) {
+void Duel::shoot(Character& c, Vec target, bool own, bool steadyAim) {
     if (c.physicalPose && !c.liveMuzzle) return;
     const bool finalShot=!c.alive() && c.finalTrigger.due() && c.liveMuzzle;
     if ((!c.alive() && !finalShot) || !c.gun.fire()) return;
@@ -98,7 +98,7 @@ void Duel::shoot(Character& c, Vec target, bool own) {
         c.firedLast=c.finalTrigger.phase;
         c.finalTrigger.spend();
     }
-    bullets.push_back(launchProjectile(c, own, target));
+    bullets.push_back(launchProjectile(c, own, target, steadyAim));
     bullets.back().finalShot=finalShot;
     feedback.shot(feel.shotShake);
     const auto style = weaponProfile(c.appearance, own).visual.style;

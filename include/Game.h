@@ -23,7 +23,7 @@ class Game {
     FinalWheel finalWheel;
     TrailFinale trailFinale;
     float trailHoofTimer=0;
-    static constexpr unsigned drawsToTieBreak=5;
+    static constexpr unsigned drawsToTieBreak=3;
     unsigned tiedDuels=0;
     bool tieBreakCuePlayed=false;
     Character finalist;
@@ -43,6 +43,7 @@ class Game {
         int finalSlot=-1;
         int trailShot=-1;
         int tieBreakSlot=-1;
+        bool tieBreakRoundNine=false;
         std::filesystem::path preview;
         std::unique_ptr<ALLEGRO_BITMAP,decltype(&al_destroy_bitmap)> previewBitmap{nullptr,al_destroy_bitmap};
         unsigned previewFrame=0;

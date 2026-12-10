@@ -119,7 +119,7 @@ public:
     bool inside = false;
 
 private:
-    void shoot(Character& actor, Vec target, bool own);
+    void shoot(Character& actor, Vec target, bool own, bool steadyAim=false);
     void impact(Character& actor, Vec point, Vec direction, bool own, bool critical,
                 std::optional<std::size_t> segment);
     void updateLanding(Character& actor, float dt);

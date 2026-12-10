@@ -430,7 +430,7 @@ void GameRenderer::drawFinalIntro(Vec mouse,bool tieBreak,int round,bool showUI)
     renderPrimitives::filled_rounded_rectangle(215,124,1065,620,9,9,rgb(32,22,17));
     renderPrimitives::rounded_rectangle(215,124,1065,620,9,9,rgb(139,103,65),2);
     if (tieBreak) {
-        label(640,158,"平手五次，俄羅斯輪盤",cream,4.2f);
+        label(640,158,"平手三次，俄羅斯輪盤",cream,4.2f);
         label(640,224,rouletteMatchup(round).c_str(),cream,2.35f);
         label(640,284,"用畫面上的 ＋／－ 或左右鍵裝 1 到 5 發，再旋轉彈匣。",cream,2.05f);
         label(640,340,"你先，雙方輪流扣動扳機。",cream,2.05f);
