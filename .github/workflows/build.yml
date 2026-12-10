@@ -93,6 +93,8 @@ jobs:
           print(result.stdout)
           print(result.stderr, file=sys.stderr)
           log = Path.home() / "Library/Application Support/High Noon/asset_log.txt"
+          if not log.is_file():
+              raise SystemExit(f"The packaged app exited before writing its startup log (exit {result.returncode}).")
           diagnostics = log.read_text()
           print(diagnostics)
           if f"Asset root: {contents / 'Resources'}" not in diagnostics:

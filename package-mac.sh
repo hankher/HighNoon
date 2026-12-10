@@ -76,6 +76,20 @@ for object in "$game" "$libraries"/*.dylib; do
         esac
     done < <(printf '%s\n' "$loads" | sed -E '1d; s/^[[:space:]]*//; s/ \(compatibility version.*$//')
 
+    # The rewritten imports use explicit paths. Remove old search paths,
+    # including duplicates produced when the bundler rewrites distinct paths.
+    commands="$(otool -arch "$arch" -l "$object")"
+    while IFS= read -r rpath; do
+        install_name_tool -delete_rpath "$rpath" "$object"
+    done < <(printf '%s\n' "$commands" | awk '
+        $1 == "cmd" { in_rpath = ($2 == "LC_RPATH") }
+        in_rpath && $1 == "path" {
+            sub(/^[[:space:]]*path /, "")
+            sub(/ \(offset [0-9]+\)$/, "")
+            print
+        }
+    ')
+
     if [[ "$object" != "$game" ]]; then
         codesign --force --sign - "$object"
     fi
