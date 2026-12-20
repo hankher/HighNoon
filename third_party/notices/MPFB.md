@@ -4,6 +4,6 @@
 - CC0 MakeHuman system assets 提供 middleage_caucasian_male 皮膚、high-poly 眼球、brown 眼睛材質、eyebrow002、eyelashes01 及 short02 短髮。[官方資產包](https://download.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
 - RehmanPolanski 的 moustache_viking 取自 CC0 Bodyparts 05。[官方資產包](https://www.makehumancommunity.org/assets/assetpacks/bodyparts05.html)
 - 襯衫、背心、徽章、褲子、靴子、腰帶和帽子沿用專案原有的 `assets/models/model.glb`，重新配合 MPFB 人體及骨架。領巾網格和布料細節由本專案製作。遊戲階段另沿用 V0.22 的槍套。
-- CMU 動作來源與檔案對應見 [動捕授權紀錄](../../../tools/blender/mocap/SOURCES.md)。
+- CMU 動作來源與檔案對應見本庫的動捕授權紀錄。[CMU 動捕紀錄](CMU-Mocap.md)
 
 以 Blender 5.3 開啟 `player.blend` 可編輯本次定稿。可從專案根目錄執行 `tools/blender/Setup-Nextgen.ps1 -Step prepare` 重建人體與配件。使用 `-Step compare` 生成對照，`-Step bake` 更新之後的遊戲圖集。環境與工作檔位於 `.cache/nextgen`。

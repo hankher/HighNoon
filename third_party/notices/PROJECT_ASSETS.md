@@ -5,4 +5,4 @@
 - [音效來源](../../assets/audio/SOURCES.md) 記錄 CC0 的環境音及 SFXMint 空擊音、CC BY 3.0 的擬音和既有錄音。
 - `assets/fonts/NotoSansTC-UI.ttf` 依介面用字裁切，附 SIL OFL 1.1 原文。 [字型授權](../licenses/NotoSansTC-OFL.txt)
 
-[公開散布待確認清單](PUBLIC_DISTRIBUTION_PENDING.md) 列出尚缺授權證據的檔案。
+課程提交的素材權限確認與先前的查核事項另有紀錄。[素材權限與來源查核紀錄](PUBLIC_DISTRIBUTION_PENDING.md)

@@ -4,19 +4,16 @@
 
 支援 Apple Silicon 和 Intel 的原生建置，沿用 Windows 版的 Git 分支、程式碼、模型、背景、動畫與音效。需要能安裝 Homebrew 依賴的 macOS，以及支援 OpenGL 3.3 或以上的顯示環境。Apple Silicon 請使用原生 VS Code 與終端機。 [Homebrew 系統需求](https://docs.brew.sh/Installation) · [Apple Silicon 圖形 API](https://developer.apple.com/videos/play/wwdc2020/10631/)
 
-## 1. 在 VS Code 下載私人專案
+## 1. 下載課程提交版本
 
-1. 用組員的 GitHub 帳號接受私人儲存庫邀請。進入 GitHub 專案頁，從 **Code → HTTPS** 複製網址。
-2. 打開 VS Code，按 `⌘⇧P`，選擇 **Git: Clone**，貼上網址並選擇存放位置。若要求登入 GitHub，使用接受邀請的帳號。
-3. 點 **Open** 開啟下載好的專案，再選 **Terminal → New Terminal**。如果第一次使用 Git 時 macOS 要求安裝 Command Line Tools，先完成安裝，再重試 Clone。
-4. 如果這版仍在開發分支，在 VS Code 終端機切換。已合併到 `main` 時，可跳過這步。
+在終端機選好存放位置後執行以下指令。如果 macOS 提示安裝 Command Line Tools，請先完成安裝，再重試。
 
 ~~~bash
-git fetch origin
-git switch feature/macos-support
+git clone --branch main https://github.com/hankher/HighNoon.git
+cd HighNoon
 ~~~
 
-注意 GitHub 需要先收到這條分支。第一次切換時 Git 會追蹤同名遠端分支。日後在相同分支更新可用 `git pull --ff-only`。
+也可在 VS Code 使用 **Git: Clone**，貼上同一個網址。開啟已下載的專案後，選 **Terminal → New Terminal**。
 
 ## 2. 安裝依賴
 
@@ -26,7 +23,7 @@ git switch feature/macos-support
 bash setup-mac.sh
 ~~~
 
-腳本會使用或安裝官方 Homebrew，並安裝 Allegro、Bullet、Assimp、GLEW、pkgconf。若看到 Xcode Command Line Tools 安裝視窗，完成後重跑同一行。Apple Silicon 使用原生 arm64 Homebrew，Intel 使用原生 x86_64 Homebrew。原版遊戲素材包含在私人 Git 分支內。 [Homebrew](https://brew.sh/) · [MSYS2 Windows 安裝指南](docs/COLLABORATOR_SETUP.md)
+腳本會使用或安裝官方 Homebrew，並安裝 Allegro、Bullet、Assimp、GLEW、pkgconf。若看到 Xcode Command Line Tools 安裝視窗，完成後重跑同一行。Apple Silicon 使用原生 arm64 Homebrew，Intel 使用原生 x86_64 Homebrew。遊戲素材隨原始碼一併下載。 [Homebrew](https://brew.sh/) · [MSYS2 Windows 安裝指南](docs/COLLABORATOR_SETUP.md)
 
 ## 3. 編譯與啟動
 
