@@ -30,7 +30,7 @@ void Game::stressInput(StressRun& stress,double now,AudioManager& audio,GameRend
             return;
         }
         if (stress.tieBreakSlot>=0) {
-            newDuel(2,renderer);
+            newDuel(stress.tieBreakRoundNine ? 9 : 2,renderer);
             duel.score=1200;
         }
         if (stress.bonusCheck) {
@@ -65,12 +65,34 @@ void Game::stressInput(StressRun& stress,double now,AudioManager& audio,GameRend
         if (!finalStage) {
             if (stress.rounds==drawsToTieBreak) {
                 const bool shouldWin=stress.tieBreakSlot==5;
-                if (tiedDuels!=0 || (shouldWin ? !bonusActive || bonus.stage!=1 || duel.score!=1700
-                                               : bonusActive || duel.round!=1 || duel.score!=0))
+                const bool wonContinuation=stress.tieBreakRoundNine ? trailFinale.active()
+                                                                   : bonusActive && bonus.stage==1;
+                if (tiedDuels!=0 || (shouldWin ? !wonContinuation || duel.score!=1700
+                                               : bonusActive || trailFinale.active() || duel.round!=1 || duel.score!=0))
                     throw std::runtime_error("Wrong tie-break continuation or score");
-                assets.log()<<"Tie-break QA: "<<(shouldWin ? "won, bonus 1" : "lost, round 1")
+                assets.log()<<"Tie-break QA: "<<(!shouldWin ? "lost, round 1" :
+                    stress.tieBreakRoundNine ? "won, trail finale" : "won, bonus 1")
                             <<" score="<<duel.score<<'\n';
                 stress.finished=true;
+            } else if (duel.state==State::Draw) {
+                if (tiedDuels!=++stress.rounds || tiedDuels>=drawsToTieBreak)
+                    throw std::runtime_error("Draw was counted incorrectly");
+                assets.log()<<"Tie-break QA: draw "<<tiedDuels<<", hp="<<duel.player.hp<<','<<duel.enemy.hp<<'\n';
+                click(audio,renderer);
+            } else if (stress.tieBreakRoundNine) {
+                if (duel.state==State::Waiting || duel.state==State::Countdown) {
+                    move({85,635});
+                } else if (duel.state==State::Fighting && duel.enemy.hitPose && now>=stress.next &&
+                           duel.player.gun.ammo>0 && duel.player.aiWeaponReady) {
+                    const auto& torso=duel.enemy.hitPose->segments[1];
+                    move(duel.enemy.pos+(torso.a+torso.b)*.5f+duel.cameraOffset());
+                    click(audio,renderer);
+                    stress.next=now+.32;
+                } else if (duel.state==State::Win || duel.state==State::Lose) {
+                    assets.log()<<"Round 9 duel ended: hp="<<duel.player.hp<<','<<duel.enemy.hp
+                                <<" ammo="<<duel.player.gun.ammo<<','<<duel.enemy.gun.ammo<<'\n';
+                    throw std::runtime_error("Round 9 chest-shot replay did not draw");
+                }
             } else if (duel.state==State::Waiting) {
                 // Exercise the real Duel settlement path with both inventories exhausted.
                 duel.player.gun.ammo=duel.enemy.gun.ammo=0;
@@ -79,17 +101,12 @@ void Game::stressInput(StressRun& stress,double now,AudioManager& audio,GameRend
                     duel.player.livePose=duel.enemy.livePose=true;
                 }
                 duel.state=State::Fighting;
-            } else if (duel.state==State::Draw) {
-                if (tiedDuels!=++stress.rounds || tiedDuels>=drawsToTieBreak)
-                    throw std::runtime_error("Draw was counted incorrectly");
-                assets.log()<<"Tie-break QA: draw "<<tiedDuels<<'\n';
-                click(audio,renderer);
             }
             return;
         }
         if (finalIntro) {
             if (tiedDuels!=drawsToTieBreak || stress.rounds+1!=drawsToTieBreak || finalWheel.loaded()!=0)
-                throw std::runtime_error("Tie-break did not start after five draws with an empty cylinder");
+                throw std::runtime_error("Tie-break did not start at the draw threshold with an empty cylinder");
             ++stress.rounds;
             assets.log()<<"Tie-break QA: draw "<<tiedDuels<<", opened empty\n";
             key(ALLEGRO_KEY_ENTER,audio,renderer,assets);

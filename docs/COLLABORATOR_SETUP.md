@@ -2,15 +2,15 @@
 
 ## 1. 下載同一個版本
 
-先安裝 [Git for Windows](https://gitforwindows.org/)，在 GitHub 接受私人儲存庫邀請，再從專案頁的 Code 複製 HTTPS 網址。在 Git Bash 切到要放專案的位置，再輸入以下指令，將 OWNER／REPO 換成實際網址。此輪驗收使用 `experiment/five-draw-roulette`。
+先安裝 Git for Windows。在 Git Bash 切到要放專案的位置，再下載公開的課程提交分支 `main`。[Git for Windows](https://gitforwindows.org/)
 
 ~~~bash
-git clone --branch experiment/five-draw-roulette https://github.com/OWNER/REPO.git HighNoon
+git clone --branch main https://github.com/hankher/HighNoon.git
 cd HighNoon
 git rev-parse --short HEAD
 ~~~
 
-若 Git 要求登入，請用接受邀請的 GitHub 帳號完成登入。與團隊核對 commit 編號。後續在相同分支更新時可用 `git pull --ff-only`。
+如果收到指定 commit 的提交連結，可用 `git rev-parse --short HEAD` 的輸出核對版本。
 
 ## 2. 安裝 Windows 依賴
 
@@ -25,7 +25,7 @@ cd /c/實際路徑/HighNoon
 
 ## 3. 建置與啟動
 
-私人協作分支已包含完整遊戲素材。完成 clone 與套件安裝後，初次建置依序執行：
+`main` 已包含完整遊戲素材。完成 clone 與套件安裝後，在 UCRT64 終端機依序執行以下指令。
 
 ~~~bash
 make clean
@@ -41,6 +41,6 @@ HIGHNOON_PREVIEW_TIE_BREAK=1 make run
 HIGHNOON_PREVIEW_TRAIL_FINALE=1 make run
 ~~~
 
-如需確認 13 個原始素材與整合版本相同，可在 UCRT64 執行 `sha256sum -c docs/LOCAL_ASSETS.sha256`。公開散布狀態仍依原紀錄。 [公開散布待確認清單](../third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
+如需確認 13 個原始素材與整合版本相同，可在 UCRT64 執行 `sha256sum -c docs/LOCAL_ASSETS.sha256`。 [素材權限與來源查核紀錄](../third_party/notices/PUBLIC_DISTRIBUTION_PENDING.md)
 
 用根目錄 `asset_log.txt` 查模型、背景、音效載入或備援。確認 3D 決鬥與獎勵關、輪盤的對手稱號及空擊音，最後確認敲鐘、騎馬離場與結算。設定和舊素材須維持相對路徑，遊戲從執行檔位置尋找素材。 [臨時副本驗證](VERIFICATION.md)

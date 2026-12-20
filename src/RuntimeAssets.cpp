@@ -5,7 +5,6 @@
 #include <iostream>
 #include <memory>
 
-// 所有遊戲素材以執行檔所在位置為基準，從其他工作目錄啟動也能載入。
 bool RuntimeAssets::init() {
     const std::unique_ptr<ALLEGRO_PATH, decltype(&al_destroy_path)> executablePath(
         al_get_standard_path(ALLEGRO_EXENAME_PATH), al_destroy_path);
@@ -17,8 +16,30 @@ bool RuntimeAssets::init() {
     }
     const auto executable = std::filesystem::u8path(name);
     root = executable.parent_path();
-    logFile.open(root / "asset_log.txt", std::ios::trunc);
-    if (!logFile) std::cerr << "Unable to write asset_log.txt beside the executable.\n";
+    dataRoot = root;
+#ifdef __APPLE__
+    const auto contents = root.parent_path();
+    if (root.filename()=="MacOS" && contents.filename()=="Contents" &&
+        contents.parent_path().extension()==".app") {
+        root = contents / "Resources";
+        const std::unique_ptr<ALLEGRO_PATH, decltype(&al_destroy_path)> home(
+            al_get_standard_path(ALLEGRO_USER_HOME_PATH), al_destroy_path);
+        const char* userHome = home ? al_path_cstr(home.get(), ALLEGRO_NATIVE_PATH_SEP) : nullptr;
+        if (!userHome || !*userHome) {
+            std::cerr << "Unable to locate the user home directory.\n";
+            return false;
+        }
+        dataRoot = std::filesystem::u8path(userHome) / "Library" / "Application Support" / "High Noon";
+        std::error_code error;
+        std::filesystem::create_directories(dataRoot, error);
+        if (error) {
+            std::cerr << "Unable to create " << dataRoot << ": " << error.message() << '\n';
+            return false;
+        }
+    }
+#endif
+    logFile.open(dataPath("asset_log.txt"), std::ios::trunc);
+    if (!logFile) std::cerr << "Unable to write " << dataPath("asset_log.txt") << '\n';
     log() << std::unitbuf << "High Noon | resource diagnostics\n"
           << "Build: " << __DATE__ << ' ' << __TIME__ << '\n'
           << "Executable: " << executable.u8string() << '\n'
@@ -36,6 +57,10 @@ std::ostream& RuntimeAssets::log() {
 
 std::filesystem::path RuntimeAssets::resolve(const std::filesystem::path& relative) const {
     return root / relative;
+}
+
+std::filesystem::path RuntimeAssets::dataPath(const std::filesystem::path& relative) const {
+    return dataRoot / relative;
 }
 
 ALLEGRO_BITMAP* RuntimeAssets::bitmap(const std::filesystem::path& relative) {

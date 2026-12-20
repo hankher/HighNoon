@@ -1,0 +1,132 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 (UCRT64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-allegro
+            mingw-w64-ucrt-x86_64-assimp
+      - name: Build and test
+        shell: msys2 {0}
+        run: |
+          set -e
+          make clean
+          make -j4 release
+          make test
+
+  macos:
+    name: macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: bash setup-mac.sh
+      - name: Build and test
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+        run: |
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          make clean
+          make -j3 release LDFLAGS=-Wl,-headerpad_max_install_names
+          make test
+          test "$(lipo -archs ./HighNoon)" = "$EXPECTED_ARCH"
+          otool -L ./HighNoon
+      - name: Verify original assets and import the GLB cast
+        run: |
+          shasum -a 256 -c docs/LOCAL_ASSETS.sha256
+          for model in assets/models/realtime/*.glb assets/models/realtime/cast/*.glb; do
+            echo "Assimp: $model"
+            assimp info "$model" > /dev/null
+          done
+      - name: Package the macOS app
+        run: |
+          brew install dylibbundler
+          bash package-mac.sh
+      - name: Smoke test the relocated app
+        env:
+          ARCHIVE: build/macos-packages/HighNoon-macOS-${{ matrix.arch }}.zip
+        run: |
+          smoke_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$smoke_dir"' EXIT
+          ditto -x -k "$ARCHIVE" "$smoke_dir"
+          python3 - "$smoke_dir" <<'PY'
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          folder = Path(sys.argv[1]).resolve()
+          contents = folder / "High Noon.app/Contents"
+          log = Path.home() / "Library/Application Support/High Noon/asset_log.txt"
+          for attempt in (1, 2):
+              log.unlink(missing_ok=True)
+              try:
+                  result = subprocess.run(
+                      [contents / "MacOS/HighNoon"],
+                      cwd=folder,
+                      env={**os.environ, "HIGHNOON_STRESS_SECONDS": "3"},
+                      capture_output=True, text=True, timeout=45,
+                  )
+              except subprocess.TimeoutExpired as error:
+                  print(f"Launch attempt {attempt} timed out.", file=sys.stderr)
+                  for output in (error.stdout, error.stderr):
+                      if output:
+                          print(output.decode(errors="replace"), file=sys.stderr)
+                  if log.is_file():
+                      print(log.read_text(), file=sys.stderr)
+                  if attempt == 2:
+                      raise SystemExit("The packaged app timed out on both launch attempts.")
+                  print("::warning::Retrying the timed-out launch once.")
+              else:
+                  break
+
+          print(result.stdout)
+          print(result.stderr, file=sys.stderr)
+          if not log.is_file():
+              raise SystemExit(f"The packaged app exited before writing its startup log (exit {result.returncode}).")
+          diagnostics = log.read_text()
+          print(diagnostics)
+          if f"Asset root: {contents / 'Resources'}" not in diagnostics:
+              raise SystemExit("The relocated app did not use its bundled resources.")
+          if result.returncode == 0 and "First frame presented:" in diagnostics:
+              print("The packaged app rendered a frame and exited normally.")
+          elif (result.returncode == 2 and "Display, timer and queue: FAILED" in diagnostics
+                or result.returncode == 1 and ("Mouse: FAILED" in diagnostics or "Keyboard: FAILED" in diagnostics)):
+              print("::warning::The package launched, but the hosted runner could not provide a game window or input device.")
+          else:
+              raise SystemExit(f"The packaged game failed to start (exit {result.returncode}).")
+          PY
+      - name: Upload the macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: HighNoon-macOS-${{ matrix.arch }}
+          path: build/macos-packages/HighNoon-macOS-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0

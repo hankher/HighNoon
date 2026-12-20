@@ -1,3 +1,4 @@
+#include "RenderPrimitives.h"
 #include "CharacterRenderer.h"
 #include "CombatEffects.h"
 #include <algorithm>
@@ -344,10 +345,10 @@ void CharacterRenderer::drawHitPose(const Character& actor) {
     for (const auto& segment:actor.hitPose->segments) {
         if (segment.radius<=0) continue;
         const Vec a=actor.pos+segment.a,b=actor.pos+segment.b;
-        const auto tint=segment.critical ? al_map_rgba(163,82,43,100) : al_map_rgba(36,132,133,90);
-        al_draw_line(a.x,a.y,b.x,b.y,tint,segment.radius*2);
-        al_draw_filled_circle(a.x,a.y,segment.radius,tint);
-        if (length(b-a)>1) al_draw_filled_circle(b.x,b.y,segment.radius,tint);
+        const auto tint=segment.critical ? al_premul_rgba(163,82,43,100) : al_premul_rgba(36,132,133,90);
+        renderPrimitives::line(a.x,a.y,b.x,b.y,tint,segment.radius*2);
+        renderPrimitives::filled_circle(a.x,a.y,segment.radius,tint);
+        if (length(b-a)>1) renderPrimitives::filled_circle(b.x,b.y,segment.radius,tint);
     }
 }
 
@@ -375,7 +376,7 @@ void CharacterRenderer::drawSheet(const Drawing& drawing,Vec pivot,bool mirror) 
             }
             return result;
         }();
-        al_draw_indexed_prim(vertices.data(),nullptr,drawing.bitmap,indices.data(),int(indices.size()),ALLEGRO_PRIM_TRIANGLE_LIST);
+        renderPrimitives::indexed_prim(vertices.data(),nullptr,drawing.bitmap,indices.data(),int(indices.size()),ALLEGRO_PRIM_TRIANGLE_LIST);
         return;
     }
     const float xOffset=mirror ? cell.width-sheet.pivotX : sheet.pivotX;
@@ -403,7 +404,7 @@ void CharacterRenderer::draw(const Character& actor,Vec aim) {
             for (int index : {8,11}) {
                 const Vec foot=anchor(sheet,legs[index],mirror);
                 if (foot.y>-18)
-                    al_draw_filled_ellipse(actor.pos.x+foot.x,actor.pos.y,15,2.6f,
+                    renderPrimitives::filled_ellipse(actor.pos.x+foot.x,actor.pos.y,15,2.6f,
                                            combatEffects::tint(39,25,11,.34f));
             }
         }
@@ -474,8 +475,8 @@ void CharacterRenderer::draw(const Character& actor,Vec aim) {
 
 void CharacterRenderer::drawShadow(float x, float y, float width) {
     using combatEffects::tint;
-    al_draw_filled_ellipse(x+5, y+1, width+5, 8, tint(44, 32, 23, .13f));
-    al_draw_filled_ellipse(x+3, y, width, 5.6f, tint(42, 29, 21, .26f));
-    al_draw_filled_ellipse(x, y-1.1f, width*.72f, 3.3f, tint(30, 21, 15, .30f));
+    renderPrimitives::filled_ellipse(x+5, y+1, width+5, 8, tint(44, 32, 23, .13f));
+    renderPrimitives::filled_ellipse(x+3, y, width, 5.6f, tint(42, 29, 21, .26f));
+    renderPrimitives::filled_ellipse(x, y-1.1f, width*.72f, 3.3f, tint(30, 21, 15, .30f));
  }
 

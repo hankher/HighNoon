@@ -1,4 +1,5 @@
 #pragma once
+#include "RenderPrimitives.h"
 #include "Bonus.h"
 #include "CombatEffects.h"
 #include <allegro5/allegro.h>
@@ -16,7 +17,7 @@ public:
         } else if (stage==3) {
             draw(apple, x-r, y-r, r*2, r*2);
         } else {
-            al_draw_line(x,y-r*2.02f,x,y-r*1.15f, combatEffects::tint(72,54,33,.88f),1.7f);
+            renderPrimitives::line(x,y-r*2.02f,x,y-r*1.15f, combatEffects::tint(72,54,33,.88f),1.7f);
             draw(targetFace, x-r, y-r*1.20f, r*2, r*2.20f);
         }
     }
@@ -48,7 +49,7 @@ public:
             {front.x+radius*.40f,front.y+radius*.65f,0,source.x+source.w,source.y+source.h,light},
             {front.x-radius*.86f,front.y+radius*2.31f,0,source.x,source.y+source.h,shade}
         }};
-        al_draw_prim(pose.data(),nullptr,atlas,0,4,ALLEGRO_PRIM_TRIANGLE_FAN);
+        renderPrimitives::prim(pose.data(),nullptr,atlas,0,4,ALLEGRO_PRIM_TRIANGLE_FAN);
     }
 
 private:
@@ -67,10 +68,10 @@ namespace westernProps {
 inline void rack() {
     using combatEffects::tint;
     const auto board=[](float x,float y,float w,float h) {
-        al_draw_filled_rectangle(x+3,y+2,x+w+3,y+h+3,tint(48,32,20,.62f));
-        al_draw_filled_rectangle(x,y,x+w,y+h,tint(103,65,37,1.f));
-        al_draw_line(x+1,y+1,x+w-1,y+1,tint(187,128,73,.95f),2.f);
-        al_draw_line(x+1,y+h-2,x+w-1,y+h-2,tint(60,37,21,.9f),1.f);
+        renderPrimitives::filled_rectangle(x+3,y+2,x+w+3,y+h+3,tint(48,32,20,.62f));
+        renderPrimitives::filled_rectangle(x,y,x+w,y+h,tint(103,65,37,1.f));
+        renderPrimitives::line(x+1,y+1,x+w-1,y+1,tint(187,128,73,.95f),2.f);
+        renderPrimitives::line(x+1,y+h-2,x+w-1,y+h-2,tint(60,37,21,.9f),1.f);
         const bool horizontal = w>h;
         for (int i=0;i<17;++i) {
             const float length=10.f+(i*21%34);
@@ -78,14 +79,14 @@ inline void rack() {
             const float across=2.f+(i*13%19)/19.f*((horizontal?h:w)-3.f);
             const Vec start=horizontal ? Vec{x+run,y+across} : Vec{x+across,y+run};
             const Vec end=start+(horizontal ? Vec{length,0} : Vec{0,length});
-            al_draw_line(start.x,start.y,end.x,end.y,tint(64,39,25,.31f),.75f);
+            renderPrimitives::line(start.x,start.y,end.x,end.y,tint(64,39,25,.31f),.75f);
         }
     };
     board(681,320,10,230);
     board(987,320,10,230);
     for (float y : {317.f,467.f}) {
         board(670,y,331,10);
-        for (float x : {685.f,991.f}) al_draw_filled_circle(x,y+5,1.45f,tint(47,37,27,.94f));
+        for (float x : {685.f,991.f}) renderPrimitives::filled_circle(x,y+5,1.45f,tint(47,37,27,.94f));
     }
 }
 inline void debris(const TargetDebris& piece) {
@@ -97,14 +98,14 @@ inline void debris(const TargetDebris& piece) {
     const Vec b=piece.pos+axis*(piece.size*1.35f);
     const Vec c=piece.pos+side*(piece.size*.75f);
     if(piece.material==DebrisMaterial::Glass) {
-        al_draw_filled_triangle(a.x,a.y,b.x,b.y,c.x,c.y,tint(91,125,87,.88f*fade));
-        al_draw_line(a.x,a.y,b.x,b.y,tint(245,237,181,.90f*fade),1.15f);
-        al_draw_line(b.x,b.y,c.x,c.y,tint(196,221,160,.60f*fade),.85f);
+        renderPrimitives::filled_triangle(a.x,a.y,b.x,b.y,c.x,c.y,tint(91,125,87,.88f*fade));
+        renderPrimitives::line(a.x,a.y,b.x,b.y,tint(245,237,181,.90f*fade),1.15f);
+        renderPrimitives::line(b.x,b.y,c.x,c.y,tint(196,221,160,.60f*fade),.85f);
     } else {
         const bool wood=piece.material==DebrisMaterial::Wood;
-        al_draw_filled_triangle(a.x,a.y,b.x,b.y,c.x,c.y,
+        renderPrimitives::filled_triangle(a.x,a.y,b.x,b.y,c.x,c.y,
             wood ? tint(162,112,64,fade) : tint(167,63,36,fade));
-        al_draw_line(a.x,a.y,b.x,b.y,
+        renderPrimitives::line(a.x,a.y,b.x,b.y,
             wood ? tint(226,189,122,.67f*fade) : tint(242,202,128,.80f*fade),1.f);
     }
 }

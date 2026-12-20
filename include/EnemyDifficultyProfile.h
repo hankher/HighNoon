@@ -4,7 +4,7 @@
 #include <array>
 
 enum class EnemyDifficulty { Normal, Hard, Expert };
-enum class EnemyRhythm { Deliberate, Pair, Alternating, Relentless };
+enum class EnemyRhythm { Deliberate, Pair, Alternating, Countershot };
 
 struct EnemyDifficultyProfile {
     float drawDelay, interval, spread, tracking, recovery, highAim;
@@ -22,7 +22,7 @@ inline EnemyDifficultyProfile enemyProfile(int round, EnemyDifficulty difficulty
         { .47f,.43f,15,8.6f,.18f,.35f,Rhythm::Alternating},
         { .41f,.39f,12,10.f,.16f,.42f,Rhythm::Pair},
         { .38f,.35f,9,12.f,.14f,.56f,Rhythm::Alternating},
-        { .355f,.31f, 7,15.f,.12f,.68f,Rhythm::Relentless}
+        { .88f,.80f, 3,19.f,.12f,0,   Rhythm::Countershot}
     }};
     auto result=profiles[std::clamp(round,1,9)-1];
     if (difficulty==EnemyDifficulty::Normal) {

@@ -1,12 +1,19 @@
 #define ALLEGRO_UNSTABLE
+#include <GL/glew.h>
 #include "Game.h"
+#include "AimCursor.h"
+#include "InputProfiler.h"
+#include "RenderDiagnostics.h"
+#include "WindowMetrics.h"
 
 #include <allegro5/allegro_image.h>
 #include <allegro5/allegro_ttf.h>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
+#include <string_view>
 
 void Game::loadFeel(RuntimeAssets& assets,AudioManager& audio) {
     std::ifstream input(assets.resolve("assets/gamefeel.cfg"));
@@ -401,34 +408,91 @@ void Game::update(AudioManager& audio,GameRenderer& renderer) {
     }
 }
 
-void Game::drawFrame(GameRenderer& renderer, ALLEGRO_DISPLAY* display, bool muted,StressRun& stress,RuntimeAssets& assets) {
+namespace {
+WindowLayout displayLayout(ALLEGRO_DISPLAY* display) {
+    auto* backbuffer=al_get_backbuffer(display);
+    return WindowLayout::fit(al_get_bitmap_width(backbuffer),al_get_bitmap_height(backbuffer));
+}
+
+void beginTarget(ALLEGRO_BITMAP* target,const WindowLayout& layout,bool screenSpace=false) {
+    al_set_target_bitmap(target);
+    al_reset_clipping_rectangle();
+    glActiveTexture(GL_TEXTURE0);
+    al_set_render_state(ALLEGRO_DEPTH_TEST,0);
+    al_set_render_state(ALLEGRO_WRITE_MASK,ALLEGRO_MASK_RGBA|ALLEGRO_MASK_DEPTH);
+    al_set_separate_blender(ALLEGRO_ADD,ALLEGRO_ONE,ALLEGRO_INVERSE_ALPHA,
+                            ALLEGRO_ADD,ALLEGRO_ONE,ALLEGRO_INVERSE_ALPHA);
+    al_clear_to_color(al_map_rgb(0,0,0));
+    al_set_clipping_rectangle(layout.x,layout.y,layout.w,layout.h);
+    ALLEGRO_TRANSFORM transform;
+    al_identity_transform(&transform);
+    if (!screenSpace) {
+        al_scale_transform(&transform,layout.scale(),layout.scale());
+        al_translate_transform(&transform,layout.x,layout.y);
+    }
+    al_use_transform(&transform);
+}
+}
+
+void Game::drawFrame(GameRenderer& renderer, ALLEGRO_DISPLAY* display, bool muted,StressRun& stress,RuntimeAssets& assets,
+                     AimCursor& cursor,InputProfiler& input,bool scriptedPointer) {
+    const double frameStarted=input.enabled() ? al_get_time() : 0;
     const bool recording=stress.previewBitmap && (!stress.campaign || finalStage || trailFinale.active());
-    if (recording) al_set_target_bitmap(stress.previewBitmap.get());
-    ALLEGRO_TRANSFORM screen;
-    al_identity_transform(&screen);
-    al_scale_transform(&screen, al_get_display_width(display) / 1280.f,
-                       al_get_display_height(display) / 720.f);
-    al_use_transform(&screen);
-    if (pendingRound) renderer.drawTransition(pendingRound);
-    else if (trailFinale.active()) renderer.drawTrailFinale(trailFinale,duel.mouse,scores.best());
-    else if (finalStage && finalIntro) renderer.drawFinalIntro(duel.mouse,finalWheel.isTieBreak(),duel.round);
-    else if (finalStage) renderer.drawFinal(finalWheel,duel.score,scores.best(),finalist,duel.round);
-    else if (bonusActive) renderer.drawBonus(bonus,duel.mouse);
-    else renderer.draw(duel,menu,muted,scores.best());
+    auto* backbuffer=al_get_backbuffer(display);
+    const auto displayArea=displayLayout(display);
+    if (displayArea.w<=0 || displayArea.h<=0) return;
+    auto* target=recording ? stress.previewBitmap.get() : backbuffer;
+    const auto layout=recording ? WindowLayout::fit(al_get_bitmap_width(target),al_get_bitmap_height(target)) : displayArea;
+    beginTarget(target,layout);
+
+    // 依序繪製背景、世界與 HUD。暫停時由暫停選單獨占介面層。
+    const bool showUI=!paused;
+    if (pendingRound) renderer.drawTransition(pendingRound,showUI);
+    else if (trailFinale.active()) renderer.drawTrailFinale(trailFinale,duel.mouse,scores.best(),showUI);
+    else if (finalStage && finalIntro) renderer.drawFinalIntro(duel.mouse,finalWheel.isTieBreak(),duel.round,showUI);
+    else if (finalStage) renderer.drawFinal(finalWheel,duel.score,scores.best(),finalist,duel.round,showUI);
+    else if (bonusActive) renderer.drawBonus(bonus,showUI);
+    else renderer.draw(duel,menu,muted,scores.best(),showUI);
+    checkRenderErrors("scene / HUD");
     if (paused) {
         const int points=pendingRound ? 0 : bonusActive ? bonus.score :
                          std::max(0,duel.score-(finalStage ? finalStartScore : trailFinale.active() ? trailFinale.baseScore() : roundStartScore));
         renderer.drawPause(pauseSelection,duel.score,scores.best(),points);
+        checkRenderErrors("pause");
     }
+    // 準星在場景與介面繪製後才讀取滑鼠。遊戲判定仍使用各輸入事件自己的座標。
+    std::optional<Vec> pointer;
+    if (scriptedPointer) {
+        if (duel.mouse.x>=0 && duel.mouse.x<1280 && duel.mouse.y>=0 && duel.mouse.y<720)
+            pointer=duel.mouse;
+    } else {
+        ALLEGRO_MOUSE_STATE mouse{};
+        al_get_mouse_state(&mouse);
+        if (mouse.display==display) pointer=displayArea.aim(mouse.x,mouse.y);
+    }
+    const double sampled=input.enabled() ? al_get_time() : 0;
+    auto shape=AimCursor::Shape::Arrow;
+    if (pointer && !paused && !menu && !pendingRound && !finalStage) {
+        if (trailFinale.active()) {
+            if (trailFinale.state()==TrailFinale::Phase::Aim) shape=AimCursor::Shape::Crosshair;
+        } else if (bonusActive) {
+            if (bonus.started && !bonus.finished && bonus.elapsed>=.6f) shape=AimCursor::Shape::Ring;
+        } else if (duel.canShoot() && !(duel.state==State::Win && ContinueButton::contains(*pointer))) {
+            shape=AimCursor::Shape::Crosshair;
+        }
+    }
+    cursor.select(shape);
+    if (pointer) cursor.draw(*pointer);
     if (recording) {
         captureCombatPreview(stress,renderer,assets);
-        al_set_target_backbuffer(display);
-        ALLEGRO_TRANSFORM identity;
-        al_identity_transform(&identity);
-        al_use_transform(&identity);
-        al_draw_bitmap(stress.previewBitmap.get(),0,0,0);
+        beginTarget(backbuffer,displayArea,true);
+        al_draw_scaled_bitmap(target,layout.x,layout.y,layout.w,layout.h,
+                              displayArea.x,displayArea.y,displayArea.w,displayArea.h,0);
     }
+    const double swapStarted=input.enabled() ? al_get_time() : 0;
     al_flip_display();
+    if (input.enabled()) input.frame(frameStarted,sampled,swapStarted,al_get_time());
+    checkRenderErrors("present");
 }
 
 int Game::run() {
@@ -446,8 +510,9 @@ int Game::run() {
     const char* previewSetting=std::getenv("HIGHNOON_PREVIEW_TIE_BREAK");
     const bool previewTieBreak=previewSetting && std::string(previewSetting)=="1";
     const bool previewTrail=std::getenv("HIGHNOON_PREVIEW_TRAIL_FINALE")!=nullptr;
-    const bool qa=previewTieBreak || previewTrail || std::getenv("HIGHNOON_STRESS_SECONDS") || std::getenv("HIGHNOON_QA");
-    scores.open(assets.resolve(qa ? "qa-highscore.txt" : "highscore.txt"));
+    const bool windowCheck=std::getenv("HIGHNOON_QA_WINDOW_CHECK")!=nullptr;
+    const bool qa=windowCheck || previewTieBreak || previewTrail || std::getenv("HIGHNOON_STRESS_SECONDS") || std::getenv("HIGHNOON_QA");
+    scores.open(assets.dataPath(qa ? "qa-highscore.txt" : "highscore.txt"));
     assets.log()<<"High score loaded: "<<scores.best()<<'\n';
     const auto init = [&](bool ok, const char* name) {
         assets.log() << name << ": " << (ok ? "OK" : "FAILED") << '\n';
@@ -459,19 +524,43 @@ int Game::run() {
     if (!init(al_init_ttf_addon(), "TTF addon")) return 4;
     if (!init(al_init_image_addon(), "Image addon")) return 3;
 
+    const char* vsyncSetting=std::getenv("HIGHNOON_VSYNC");
+    const std::string_view vsync=vsyncSetting ? vsyncSetting : "";
+    if (vsync=="on" || vsync=="off")
+        al_set_new_display_option(ALLEGRO_VSYNC,vsync=="on" ? 1 : 2,ALLEGRO_SUGGEST);
     al_set_new_display_option(ALLEGRO_SAMPLE_BUFFERS, 1, ALLEGRO_SUGGEST);
     al_set_new_display_option(ALLEGRO_SAMPLES, 4, ALLEGRO_SUGGEST);
-    al_set_new_display_flags(ALLEGRO_OPENGL | ALLEGRO_PROGRAMMABLE_PIPELINE);
+    int displayFlags=ALLEGRO_OPENGL | ALLEGRO_PROGRAMMABLE_PIPELINE | ALLEGRO_RESIZABLE;
+#ifdef __APPLE__
+    // Cocoa 選擇 Core Profile。Allegro 的尺寸與滑鼠事件都採 backing pixel。
+    displayFlags|=ALLEGRO_OPENGL_3_0;
+#else
+    if (std::getenv("HIGHNOON_GL_CORE")) {
+        displayFlags|=ALLEGRO_OPENGL_3_0 | ALLEGRO_OPENGL_CORE_PROFILE;
+        al_set_new_display_option(ALLEGRO_OPENGL_MAJOR_VERSION,3,ALLEGRO_REQUIRE);
+        al_set_new_display_option(ALLEGRO_OPENGL_MINOR_VERSION,3,ALLEGRO_REQUIRE);
+    }
+#endif
+    al_set_new_display_flags(displayFlags);
     al_set_new_display_option(ALLEGRO_DEPTH_SIZE,24,ALLEGRO_REQUIRE);
-    display.reset(al_create_display(1600, 900));
+    const auto available=usableScreen();
+    const auto initial=WindowLayout::fit(int(available.width*.9f*available.backingScale),
+                                         int(available.height*.9f*available.backingScale));
+    display.reset(initial.w>=640 ? al_create_display(initial.w,initial.h) : al_create_display(1600,900));
     timer.reset(al_create_timer(step));
     queue.reset(al_create_event_queue());
     if (!init(display && timer && queue, "Display, timer and queue")) return 2;
     al_set_window_title(display.get(), title);
+    al_set_window_constraints(display.get(),640,360,0,0);
+    al_apply_window_constraints(display.get(),true);
     al_set_new_bitmap_flags(ALLEGRO_MIN_LINEAR | ALLEGRO_MAG_LINEAR);
 
     GameRenderer renderer(assets);
     if (!init(renderer.ready(), "Required display assets")) return 6;
+    RenderDiagnostics renderLog(std::getenv("HIGHNOON_RENDER_DIAGNOSTICS") ? &assets.log() : nullptr);
+    renderPrimitives::Stream primitiveStream;
+    auto pointerLayout=displayLayout(display.get());
+    renderLog.window(display.get(),pointerLayout);
     AudioManager audio(assets);
     audio.init();
     loadFeel(assets,audio);
@@ -485,7 +574,7 @@ int Game::run() {
         menu=false;
         tiedDuels=drawsToTieBreak;
         openFinalWheel(renderer,true);
-        assets.log()<<"Interactive preview: five-draw roulette intro\n";
+        assets.log()<<"Interactive preview: "<<drawsToTieBreak<<"-draw roulette intro\n";
     } else if (previewTrail) {
         menu=false;
         newDuel(9,renderer);
@@ -527,6 +616,7 @@ int Game::run() {
             if (slot[0]=='4' && slot[1]=='\0') stress.tieBreakSlot=4;
             if (slot[0]=='5' && slot[1]=='\0') stress.tieBreakSlot=5;
         }
+        stress.tieBreakRoundNine=std::getenv("HIGHNOON_QA_TIE_BREAK_ROUND9")!=nullptr;
         stress.pauseCheck=std::getenv("HIGHNOON_QA_PAUSE_CHECK")!=nullptr;
         stress.neckCheck=std::getenv("HIGHNOON_QA_NECK_CHECK")!=nullptr;
         if (const auto* bonusStage=std::getenv("HIGHNOON_QA_BONUS_STAGE"))
@@ -534,11 +624,10 @@ int Game::run() {
         if (stress.comparison) duel.setReplaySeed(29);
         {
             if (const char* folder=std::getenv("HIGHNOON_QA_PREVIEW")) {
-                stress.preview=assets.resolve(folder);
+                stress.preview=assets.dataPath(folder);
                 std::filesystem::create_directories(stress.preview);
                 al_set_new_bitmap_depth(24);
-                stress.previewBitmap.reset(al_create_bitmap(al_get_display_width(display.get()),
-                                                            al_get_display_height(display.get())));
+                stress.previewBitmap.reset(al_create_bitmap(1600,900));
                 al_set_new_bitmap_depth(0);
                 if (!stress.previewBitmap) {
                     assets.log()<<"Preview target creation failed\n";
@@ -552,56 +641,187 @@ int Game::run() {
         stress.started=al_get_time();
         assets.log()<<"Stress started: requested_sec="<<stress.limit<<'\n';
     }
+    const bool diagnoseInput=std::getenv("HIGHNOON_INPUT_DIAGNOSTICS")!=nullptr;
+    InputProfiler input(diagnoseInput ? &assets.log() : nullptr);
+    if (diagnoseInput)
+        assets.log()<<"Input VSync: request="<<(vsync.empty() ? "default" : vsync)
+                    <<" allegro_option="<<al_get_display_option(display.get(),ALLEGRO_VSYNC)<<'\n';
+    const char* cursorMode=std::getenv("HIGHNOON_CURSOR");
+    AimCursor cursor(display.get(),stress.previewBitmap || (cursorMode && std::string_view(cursorMode)=="software"),
+                     diagnoseInput ? &assets.log() : nullptr);
     al_start_timer(timer.get());
 
-    bool running = true, firstFrame = true;
+    const auto refreshWindow=[&] {
+        al_set_target_backbuffer(display.get());
+        pointerLayout=displayLayout(display.get());
+        renderLog.window(display.get(),pointerLayout);
+        ALLEGRO_MOUSE_STATE mouse{};
+        al_get_mouse_state(&mouse);
+        move(mouse.display==display.get() ? pointerLayout.aim(mouse.x,mouse.y).value_or(Vec{-100,-100}) : Vec{-100,-100});
+    };
+    const auto pointerInput=[&](int x,int y,bool pressed) {
+        const auto point=pointerLayout.aim(x,y);
+        move(point.value_or(Vec{-100,-100}));
+        if (point && pressed) click(audio,renderer);
+    };
+    const auto toggleFullscreen=[&] {
+        const bool fullscreen=(al_get_display_flags(display.get())&ALLEGRO_FULLSCREEN_WINDOW)!=0;
+        const bool changed=al_set_display_flag(display.get(),ALLEGRO_FULLSCREEN_WINDOW,!fullscreen);
+        if (changed) refreshWindow();
+        else assets.log()<<"Fullscreen toggle failed\n";
+        return changed;
+    };
+    unsigned windowFrame=0;
+    const auto testWindow=[&] {
+        switch (++windowFrame) {
+        case 2:
+            if (!al_resize_display(display.get(),1100,540)) throw std::runtime_error("Wide window resize failed");
+            refreshWindow();
+            break;
+        case 8:
+            if (!menu || pointerLayout.x<=0) throw std::runtime_error("Wide window has no pillarbox");
+            pointerInput(pointerLayout.x-1,pointerLayout.y+pointerLayout.h/2,true);
+            if (!menu) throw std::runtime_error("Pillarbox accepted a click");
+            pointerInput(pointerLayout.x+pointerLayout.w/2,
+                         pointerLayout.y+int(410*pointerLayout.scale()),true);
+            if (menu) throw std::runtime_error("Scaled start button did not accept a click");
+            break;
+        case 14:
+            if (!al_resize_display(display.get(),950,730)) throw std::runtime_error("Tall window resize failed");
+            refreshWindow();
+            break;
+        case 20:
+            if (pointerLayout.y<=0) throw std::runtime_error("Tall window has no letterbox");
+            pointerInput(pointerLayout.x+int(85*pointerLayout.scale()),
+                         pointerLayout.y+int(635*pointerLayout.scale()),false);
+            if (!duel.inside) throw std::runtime_error("Scaled ready zone did not accept the pointer");
+            if (!toggleFullscreen()) throw std::runtime_error("Could not enter fullscreen");
+            break;
+        case 35:
+            if (!(al_get_display_flags(display.get())&ALLEGRO_FULLSCREEN_WINDOW) || !toggleFullscreen())
+                throw std::runtime_error("Could not leave fullscreen");
+            break;
+        case 50:
+            if ((al_get_display_flags(display.get())&ALLEGRO_FULLSCREEN_WINDOW) ||
+                al_get_display_width(display.get())!=950 || al_get_display_height(display.get())!=730)
+                throw std::runtime_error("Window size not restored");
+            assets.log()<<"Window QA: wide, tall, letterbox input, ready zone, fullscreen passed\n";
+            return true;
+        }
+        return false;
+    };
+    constexpr unsigned maxEventsPerBatch=512;
+    const auto ageMs=[](double timestamp) { return (al_get_time()-timestamp)*1000; };
+    bool running=true, firstFrame=true, drawingHalted=false;
     while (running) {
-        ALLEGRO_EVENT event;
-        al_wait_for_event(queue.get(), &event);
-        switch (event.type) {
-        case ALLEGRO_EVENT_DISPLAY_CLOSE:
-            running = false;
-            break;
-        case ALLEGRO_EVENT_DISPLAY_SWITCH_OUT:
-            if (!stress.limit) pause();
-            move({-100, -100});
-            break;
-        case ALLEGRO_EVENT_KEY_DOWN:
-             running = key(event.keyboard.keycode,audio,renderer,assets);
-            break;
-        case ALLEGRO_EVENT_MOUSE_LEAVE_DISPLAY:
-            move({-100, -100});
-            break;
-        // 將視窗像素映射至固定的 1280×720 畫面座標，繪圖與輸入共用同一基準。
-        case ALLEGRO_EVENT_MOUSE_AXES:
-        case ALLEGRO_EVENT_MOUSE_BUTTON_DOWN:
-            move({event.mouse.x * 1280.f / al_get_display_width(display.get()),
-                  event.mouse.y * 720.f / al_get_display_height(display.get())});
-            if (event.type == ALLEGRO_EVENT_MOUSE_BUTTON_DOWN && event.mouse.button == 1)
-                 click(audio,renderer);
-            break;
-        case ALLEGRO_EVENT_TIMER:
-            {
-            const double started=al_get_time();
-            if (stress.limit) stressInput(stress,started,audio,renderer,assets);
-            update(audio,renderer);
-            drawFrame(renderer, display.get(), audio.isMuted(),stress,assets);
-            profiler.sample(started,al_get_time(),!menu && !paused &&
-                            (pendingRound || (!bonusActive && !finalStage && !trailFinale.active())));
-            if (firstFrame) {
-                assets.log() << "First frame presented: " << al_get_display_width(display.get())
-                             << 'x' << al_get_display_height(display.get()) << '\n';
-                firstFrame = false;
+        ALLEGRO_EVENT event{};
+        al_wait_for_event(queue.get(),&event);
+        unsigned drained=0,ticks=0,moves=0;
+        ALLEGRO_MOUSE_EVENT latest{};
+        bool pendingDraw=false;
+        double updateStarted=0;
+        const auto flushMotion=[&] {
+            if (!moves) return;
+            if (input.enabled()) input.appliedMotion(ageMs(latest.timestamp),moves);
+            if (!windowCheck) pointerInput(latest.x,latest.y,false);
+            moves=0;
+        };
+        do {
+            ++drained;
+            const bool axes=event.type==ALLEGRO_EVENT_MOUSE_AXES || event.type==ALLEGRO_EVENT_MOUSE_WARPED;
+            if (axes && input.enabled()) input.motion(ageMs(event.mouse.timestamp));
+            if (axes && !event.mouse.dz && !event.mouse.dw) {
+                // 槍套邊界會取消倒數。經過邊界的事件保留，區域內的移動才合併。
+                const bool readyMatters=!paused && !menu && !pendingRound && !finalStage && !trailFinale.active() &&
+                    (bonusActive ? !bonus.started && !bonus.finished : duel.state==State::Waiting || duel.state==State::Countdown);
+                if (moves && readyMatters) {
+                    const auto was=pointerLayout.aim(latest.x,latest.y);
+                    const auto next=pointerLayout.aim(event.mouse.x,event.mouse.y);
+                    if ((was && inReadyZone(*was))!=(next && inReadyZone(*next))) flushMotion();
+                }
+                latest=event.mouse;
+                ++moves;
+                continue;
             }
-            if (stress.limit && (stress.finished || started-stress.started>=stress.limit)) running=false;
-            break;
+            flushMotion();
+            switch (event.type) {
+            case ALLEGRO_EVENT_DISPLAY_CLOSE:
+                running=false;
+                pendingDraw=false;
+                break;
+            case ALLEGRO_EVENT_DISPLAY_SWITCH_OUT:
+                if (!stress.limit && !windowCheck) pause();
+                move({-100,-100});
+                cursor.select(AimCursor::Shape::Arrow);
+                break;
+            case ALLEGRO_EVENT_DISPLAY_RESIZE:
+                if (al_acknowledge_resize(display.get())) refreshWindow();
+                break;
+            case ALLEGRO_EVENT_DISPLAY_HALT_DRAWING:
+                drawingHalted=true;
+                al_stop_timer(timer.get());
+                al_acknowledge_drawing_halt(display.get());
+                break;
+            case ALLEGRO_EVENT_DISPLAY_RESUME_DRAWING:
+                al_acknowledge_drawing_resume(display.get());
+                refreshWindow();
+                drawingHalted=false;
+                al_start_timer(timer.get());
+                break;
+            case ALLEGRO_EVENT_KEY_DOWN:
+                if (event.keyboard.keycode==ALLEGRO_KEY_F11) toggleFullscreen();
+                else running=key(event.keyboard.keycode,audio,renderer,assets);
+                if (!running) pendingDraw=false;
+                break;
+            case ALLEGRO_EVENT_MOUSE_LEAVE_DISPLAY:
+                move({-100,-100});
+                cursor.select(AimCursor::Shape::Arrow);
+                break;
+            case ALLEGRO_EVENT_MOUSE_ENTER_DISPLAY:
+            case ALLEGRO_EVENT_MOUSE_AXES:
+            case ALLEGRO_EVENT_MOUSE_WARPED:
+                if (!windowCheck) pointerInput(event.mouse.x,event.mouse.y,false);
+                break;
+            case ALLEGRO_EVENT_MOUSE_BUTTON_DOWN:
+            case ALLEGRO_EVENT_MOUSE_BUTTON_UP: {
+                const bool down=event.type==ALLEGRO_EVENT_MOUSE_BUTTON_DOWN;
+                if (input.enabled()) input.button(ageMs(event.mouse.timestamp),down);
+                if (!windowCheck) pointerInput(event.mouse.x,event.mouse.y,down && event.mouse.button==1);
+                break;
             }
+            case ALLEGRO_EVENT_TIMER: {
+                if (drawingHalted) break;
+                const double started=al_get_time();
+                if (input.enabled()) input.tick(ageMs(event.timer.timestamp),al_get_timer_count(timer.get())-event.timer.count);
+                if (!ticks++) updateStarted=started;
+                if (windowCheck) running=!testWindow();
+                else if (stress.limit) stressInput(stress,started,audio,renderer,assets);
+                update(audio,renderer);
+                pendingDraw=true;
+                if (stress.limit && (stress.finished || started-stress.started>=stress.limit)) running=false;
+                break;
+            }
+            }
+        } while (running && drained<maxEventsPerBatch && al_get_next_event(queue.get(),&event));
+        flushMotion();
+        if (input.enabled()) input.batch(drained,ticks,drained==maxEventsPerBatch && !al_is_event_queue_empty(queue.get()));
+        if (!pendingDraw || drawingHalted) continue;
+
+        // 補跑每個固定模擬步。整批事件處理完才繪製一次，避免用 GPU 重播過期畫面。
+        drawFrame(renderer,display.get(),audio.isMuted(),stress,assets,cursor,input,windowCheck || stress.limit>0);
+        profiler.sample(updateStarted,al_get_time(),!menu && !paused &&
+                        (pendingRound || (!bonusActive && !finalStage && !trailFinale.active())));
+        if (firstFrame) {
+            assets.log()<<"First frame presented: "<<al_get_display_width(display.get())
+                        <<'x'<<al_get_display_height(display.get())<<'\n';
+            firstFrame=false;
         }
     }
     al_stop_timer(timer.get());
     if (stress.limit)
         assets.log()<<"Stress ended: wall_sec="<<al_get_time()-stress.started<<" rounds="<<stress.rounds
                     <<" wins="<<stress.wins<<" live_rgba="<<assets.characterBytes()<<'\n';
+    input.report();
     profiler.report(assets.log());
     assets.log() << "Normal shutdown\n";
     return 0;

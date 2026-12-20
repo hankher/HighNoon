@@ -235,7 +235,7 @@ void AudioManager::init() {
             mixChannels=al_get_channel_count(al_get_mixer_channels(bus));
             capturedMix.resize(12*mixRate*mixChannels);
             if (al_set_mixer_postprocess_callback(bus,captureMix,this))
-                capturePath=assets.resolve(filename);
+                capturePath=assets.dataPath(filename);
             else capturedMix.clear();
         }
     }

@@ -111,7 +111,7 @@ inline Vec visualTip(const Character& c, bool own, Vec aim, float progress) {
     return characterArt(c, own).world(presentationPose(c, own, aim, progress).tip);
 }
 
-inline Projectile launchProjectile(Character& c, bool own, Vec target) {
+inline Projectile launchProjectile(Character& c, bool own, Vec target, bool steadyAim=false) {
     const Vec previousAim=c.aim;
     c.aim = target;
     if (c.liveMuzzle) {
@@ -120,7 +120,7 @@ inline Projectile launchProjectile(Character& c, bool own, Vec target) {
         const float side=own ? 1.f : -1.f;
         const float pitch=std::clamp(std::atan2(ray.y,std::max(18.f,side*ray.x)),-1.03f,1.03f);
         Vec direction=c.alive() ? Vec{side*std::cos(pitch),std::sin(pitch)} : c.liveBarrel;
-        if (c.physicalPose && c.alive()) {
+        if (c.physicalPose && c.alive() && !steadyAim) {
             const Vec previous=previousAim-origin;
             const float basePitch=std::atan2(previous.y,std::max(18.f,side*previous.x));
             const float spread=own ? 0.f : std::clamp(pitch-basePitch,-.19f,.19f);

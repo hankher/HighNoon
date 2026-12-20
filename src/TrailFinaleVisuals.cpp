@@ -1,3 +1,4 @@
+#include "RenderPrimitives.h"
 #include "GameRenderer.h"
 
 #include "CombatEffects.h"
@@ -16,7 +17,7 @@ float lerp(float a,float b,float t) { return a+(b-a)*t; }
 Vec lerp(Vec a,Vec b,float t) { return a+(b-a)*t; }
 
 void line(Vec a,Vec b,ALLEGRO_COLOR color,float width) {
-    al_draw_line(a.x,a.y,b.x,b.y,color,width);
+    renderPrimitives::line(a.x,a.y,b.x,b.y,color,width);
 }
 
 void contour(Vec anchor,std::initializer_list<Vec> points,ALLEGRO_COLOR color) {
@@ -36,7 +37,7 @@ void contour(Vec anchor,std::initializer_list<Vec> points,ALLEGRO_COLOR color) {
             std::swap(vertices[a+1],vertices[b+1]);
         }
     }
-    al_draw_filled_polygon(vertices.data(),count/2,color);
+    renderPrimitives::filled_polygon(vertices.data(),count/2,color);
 }
 
 void taper(Vec a,Vec b,float first,float last,ALLEGRO_COLOR color) {
@@ -58,7 +59,7 @@ void drawHorse(const Horse& horse) {
     const auto coat=rgb(93,52,34);
     const auto copper=rgb(157,96,58);
     const auto tack=rgb(50,29,25);
-    al_draw_filled_ellipse(ground.x+9,road+2,116,12,tint(22,14,11,.49f));
+    renderPrimitives::filled_ellipse(ground.x+9,road+2,116,12,tint(22,14,11,.49f));
 
     const auto leg=[&](bool front,bool near) {
         const float phase=horse.gait+(near ? 0.f : pi)+(front ? .85f : -.85f);
@@ -83,7 +84,7 @@ void drawHorse(const Horse& horse) {
                    {-110,-57+tail},{-99,-68+tail},{-86,-95}},deep);
     contour(body,{{-90,-97},{-87,-121},{-62,-137},{-27,-132},{20,-129},{55,-138},
                    {77,-128},{82,-100},{71,-82},{44,-73},{-26,-73},{-67,-80}},coat);
-    al_draw_filled_ellipse(body.x-49,body.y-100,31,24,dark);
+    renderPrimitives::filled_ellipse(body.x-49,body.y-100,31,24,dark);
     line(body+Vec{-77,-123},body+Vec{-59,-135},copper,1.5f);
     line(body+Vec{-55,-134},body+Vec{-24,-131},copper,1.5f);
     leg(false,true);
@@ -98,8 +99,8 @@ void drawHorse(const Horse& horse) {
     contour(body,{{83,-172+nod},{100,-173+nod},{120,-157+nod},{132,-144+nod},{128,-134+nod},
                    {115,-134+nod},{96,-144+nod},{86,-146+nod}},coat);
     contour(body,{{117,-151+nod},{130,-147+nod},{133,-141+nod},{128,-134+nod},{117,-136+nod}},dark);
-    al_draw_filled_circle(body.x+101,body.y-160+nod,2.4f,deep);
-    al_draw_filled_circle(body.x+102,body.y-160+nod,.75f,copper);
+    renderPrimitives::filled_circle(body.x+101,body.y-160+nod,2.4f,deep);
+    renderPrimitives::filled_circle(body.x+102,body.y-160+nod,.75f,copper);
     line(body+Vec{98,-169+nod},body+Vec{113,-153+nod},tack,3.f);
     line(body+Vec{113,-153+nod},body+Vec{118,-139+nod},tack,2.f);
     line(body+Vec{116,-142+nod},body+Vec{54,-113},deep,1.65f);
@@ -108,7 +109,7 @@ void drawHorse(const Horse& horse) {
     line(body+Vec{-38,-109},body+Vec{16,-104},copper,2.f);
     contour(body,{{-33,-135},{-16,-137},{-3,-132},{12,-133},{18,-126},{13,-120},{-33,-122}},tack);
     line(body+Vec{-4,-124},body+Vec{-1,-99},tack,3.f);
-    al_draw_ellipse(body.x,body.y-97,5,4,copper,1.4f);
+    renderPrimitives::ellipse(body.x,body.y-97,5,4,copper,1.4f);
 }
 
 void sheriff(Vec hip,float stride,float mounted,float armed,Vec target,float recoil) {
@@ -142,7 +143,7 @@ void sheriff(Vec hip,float stride,float mounted,float armed,Vec target,float rec
     taper(shoulder,elbow,21,15,near);
     taper(elbow,hand,15,11,near);
     line(elbow+Vec{0,-4},hand+Vec{0,-4},rim,1.2f);
-    al_draw_filled_circle(hand.x,hand.y,5.5f,rim);
+    renderPrimitives::filled_circle(hand.x,hand.y,5.5f,rim);
     if (armed>.10f) taper(hand,hand+forward*(TrailFinale::barrelLength*armed),8,6,far);
     if (mounted>.8f) line(hand,hip+Vec{103,-29},far,1.f);
 
@@ -160,13 +161,13 @@ void bellTower(float time,bool ready) {
     const Vec pivot=bell+Vec{0,-57};
     const float swing=time>=0 ? std::sin(time*10.f)*std::exp(-time*1.6f)*.23f : 0.f;
     const auto wood=rgb(83,50,32), woodLight=rgb(144,91,49);
-    al_draw_filled_ellipse(pivot.x+39,road-4,125,13,tint(20,12,7,.38f));
+    renderPrimitives::filled_ellipse(pivot.x+39,road-4,125,13,tint(20,12,7,.38f));
     line({bell.x+103,road-2},{bell.x+103,pivot.y-40},wood,23.f);
     line({bell.x+96,road-5},{bell.x+96,pivot.y-45},woodLight,2.5f);
     line({bell.x+101,pivot.y+52},{bell.x+29,pivot.y-24},wood,13.f);
     line({bell.x-56,pivot.y-30},{bell.x+122,pivot.y-30},wood,19.f);
     line({bell.x-56,pivot.y-36},{bell.x+120,pivot.y-36},woodLight,2.f);
-    al_draw_filled_circle(bell.x+103,pivot.y-30,3,woodLight);
+    renderPrimitives::filled_circle(bell.x+103,pivot.y-30,3,woodLight);
 
     const auto previous=*al_get_current_transform();
     ALLEGRO_TRANSFORM transform;
@@ -177,16 +178,16 @@ void bellTower(float time,bool ready) {
     al_compose_transform(&transform,&previous);
     al_use_transform(&transform);
     line(pivot+Vec{0,-26},bell+Vec{0,-29},wood,6.f);
-    al_draw_circle(bell.x,bell.y-29,6,rgb(177,128,58),3.f);
+    renderPrimitives::circle(bell.x,bell.y-29,6,rgb(177,128,58),3.f);
     contour(bell,TrailFinale::bellOutline,rgb(171,115,49));
     contour(bell,{{3,-25},{12,-25},{20,-13},{22,5},{27,19},{12,21},{9,8}},rgb(118,69,39));
     line(bell+Vec{-20,1},bell+Vec{-10,-20},rgb(231,174,87),3.f);
-    al_draw_filled_ellipse(bell.x,bell.y+22,32,6,rgb(90,50,28));
-    al_draw_ellipse(bell.x,bell.y+22,31,5,rgb(207,148,68),1.5f);
-    al_draw_filled_circle(bell.x,bell.y+28,5,rgb(96,52,28));
+    renderPrimitives::filled_ellipse(bell.x,bell.y+22,32,6,rgb(90,50,28));
+    renderPrimitives::ellipse(bell.x,bell.y+22,31,5,rgb(207,148,68),1.5f);
+    renderPrimitives::filled_circle(bell.x,bell.y+28,5,rgb(96,52,28));
     al_use_transform(&previous);
     if (ready)
-        al_draw_ellipse(bell.x,bell.y,43,43,tint(246,190,103,.48f),1.2f);
+        renderPrimitives::ellipse(bell.x,bell.y,43,43,tint(246,190,103,.48f),1.2f);
 }
 
 void hoofDust(const Horse& horse,float time) {
@@ -194,12 +195,12 @@ void hoofDust(const Horse& horse,float time) {
         const float age=std::fmod(time*1.75f+i*.177f,1.f);
         const float x=horse.x-62-age*(61+(i%4)*22);
         const float y=road-age*(12+(i%3)*9);
-        al_draw_filled_ellipse(x,y,12+age*12,3+age*6,tint(222,170,110,.15f*(1-age)*horse.activity));
+        renderPrimitives::filled_ellipse(x,y,12+age*12,3+age*6,tint(222,170,110,.15f*(1-age)*horse.activity));
     }
 }
 }
 
-void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best) {
+void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best,bool showUI) {
     using Phase=TrailFinale::Phase;
     const auto phase=finale.state();
     const float t=finale.age(),progress=finale.progress(),shot=finale.sinceShot();
@@ -209,10 +210,10 @@ void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best)
     const float pan=phase==Phase::Ride ? ease(progress)*47 : phase==Phase::Result ? 47.f : 0.f;
     al_draw_scaled_bitmap(backdrop,0,0,al_get_bitmap_width(backdrop),al_get_bitmap_height(backdrop),
                           -pan,0,1280+pan,720,0);
-    al_draw_filled_rectangle(0,0,1280,720,tint(75,33,16,.33f));
+    renderPrimitives::filled_rectangle(0,0,1280,720,tint(75,33,16,.33f));
     for (unsigned i=0;i<12;++i) {
         const float fade=float(12-i)/12;
-        al_draw_rectangle(float(i)*5,float(i)*5,1280-float(i)*5,720-float(i)*5,tint(23,15,11,.12f*fade),5.f);
+        renderPrimitives::rectangle(float(i)*5,float(i)*5,1280-float(i)*5,720-float(i)*5,tint(23,15,11,.12f*fade),5.f);
     }
     const float flight=finale.travelTime();
     const float bellAge=finale.hitBell() && shot>=flight ? shot-flight : -1.f;
@@ -258,7 +259,7 @@ void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best)
             drawHorse(horse);
         }
         if (mounted<.35f)
-            al_draw_filled_ellipse(hip.x,road+1,30.f,6.f,tint(15,9,7,.42f));
+            renderPrimitives::filled_ellipse(hip.x,road+1,30.f,6.f,tint(15,9,7,.42f));
         sheriff(hip,stride,mounted,armed,aim,recoil);
         if (phase==Phase::Shot && t<flight+.055f) {
             const Vec muzzle=finale.shotOrigin(), impact=finale.shotEnd();
@@ -266,29 +267,27 @@ void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best)
             const Vec tail=lerp(muzzle,impact,std::clamp((t-.055f)/flight,0.f,1.f));
             line(tail,head,tint(250,185,107,.9f),1.7f);
             if (t<.085f)
-                al_draw_filled_circle(muzzle.x,muzzle.y,12.f*(1-t/.085f),rgb(255,205,132));
+                renderPrimitives::filled_circle(muzzle.x,muzzle.y,12.f*(1-t/.085f),rgb(255,205,132));
         }
         if (bellAge>=0 && bellAge<.32f) {
             for (int i=0;i<8;++i) {
                 const float angle=i*2.39996f;
                 const float radius=bellAge*(67.f+i*8);
                 const Vec spark=finale.shotEnd()+Vec{std::cos(angle)*radius,std::sin(angle)*radius};
-                al_draw_filled_circle(spark.x,spark.y,2.5f,tint(255,205,121,.9f-bellAge*2.3f));
+                renderPrimitives::filled_circle(spark.x,spark.y,2.5f,tint(255,205,121,.9f-bellAge*2.3f));
             }
         }
     }
 
-    al_draw_filled_rectangle(0,0,1280,92,dark);
-    al_draw_filled_rectangle(0,607,1280,720,dark);
+    renderPrimitives::filled_rectangle(0,0,1280,92,dark);
+    renderPrimitives::filled_rectangle(0,607,1280,720,dark);
+    if (!showUI) return;
     label(640,25,"最後一發",cream,3.4f);
     switch (phase) {
         case Phase::Approach: label(640,641,"對決結束了。",cream,1.9f); break;
         case Phase::Aim:
             label(640,627,"用滑鼠瞄準，點一下開槍。你只剩一發。",cream,1.9f);
             label(640,668,"打中鎮鐘加 500 分。",cream,1.7f);
-            al_draw_circle(mouse.x,mouse.y,11,cream,1.5f);
-            line({mouse.x-17,mouse.y},{mouse.x+17,mouse.y},cream,1.f);
-            line({mouse.x,mouse.y-17},{mouse.x,mouse.y+17},cream,1.f);
             break;
         case Phase::Shot:
             if (t>.21f) label(640,641,finale.hitBell() ? "鐘響了，消息一路傳回鎮上。" : "鐘沒響，這場對決已經結束。",cream,1.9f);
@@ -297,9 +296,9 @@ void GameRenderer::drawTrailFinale(const TrailFinale& finale,Vec mouse,int best)
         case Phase::Mount: label(640,641,"新的傳奇誕生。",cream,1.9f); break;
         case Phase::Ride: label(640,641,"留下的背影沒有一絲傷痕。",cream,1.9f); break;
         case Phase::Result: {
-            al_draw_filled_rectangle(0,92,1280,607,tint(18,10,8,.75f));
-            al_draw_filled_rounded_rectangle(378,160,902,544,8,8,rgb(38,26,20));
-            al_draw_rounded_rectangle(378,160,902,544,8,8,rgb(157,110,63),2);
+            renderPrimitives::filled_rectangle(0,92,1280,607,tint(18,10,8,.75f));
+            renderPrimitives::filled_rounded_rectangle(378,160,902,544,8,8,rgb(38,26,20));
+            renderPrimitives::rounded_rectangle(378,160,902,544,8,8,rgb(157,110,63),2);
             label(640,193,"通關",cream,4.1f);
             char info[96];
             std::snprintf(info,sizeof(info),"對決分數 %d　｜　鎮鐘獎勵 +%d",
